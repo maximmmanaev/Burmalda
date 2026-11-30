@@ -83,6 +83,42 @@ namespace Burmalda.Sanctuary.Tests
             Assert.Greater(resonance.Multiplier.CurrentMultiplier, 1f);
         }
 
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void TickRift_Vein_AccumulatesIncomeAcrossFrames(int framesPerSecond)
+        {
+            var sanctuary = Create();
+            for (var frame = 0; frame < framesPerSecond * 3; frame++)
+                sanctuary.TickRift(SanctuaryRiftSubtype.Vein, 1f / framesPerSecond);
+
+            Assert.AreEqual(3 * Sanctuary.RiftVeinIncomePerSecond, sanctuary.AccumulatedIncome);
+        }
+
+        [Test]
+        public void TickRift_Vein_PreservesFractionAtMultiplierChange()
+        {
+            var sanctuary = Create();
+            sanctuary.TickRift(SanctuaryRiftSubtype.Vein, 0.05f);
+            Assert.AreEqual(0, sanctuary.AccumulatedIncome);
+
+            sanctuary.CollectResonance();
+            sanctuary.TickRift(SanctuaryRiftSubtype.Vein, 0.1f);
+            sanctuary.CollectVein(10);
+
+            Assert.AreEqual(17, sanctuary.AccumulatedIncome);
+        }
+
+        [Test]
+        public void TickRift_Vein_NonPositiveTimeDoesNotReduceIncome()
+        {
+            var sanctuary = Create();
+            sanctuary.TickRift(SanctuaryRiftSubtype.Vein, 1f);
+            sanctuary.TickRift(SanctuaryRiftSubtype.Vein, 0f);
+            sanctuary.TickRift(SanctuaryRiftSubtype.Vein, -1f);
+            Assert.AreEqual(10, sanctuary.AccumulatedIncome);
+        }
+
         [Test]
         public void Tick_AdvancesCollapseFront()
         {

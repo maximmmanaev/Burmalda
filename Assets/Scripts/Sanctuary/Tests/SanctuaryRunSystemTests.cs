@@ -163,6 +163,20 @@ namespace Burmalda.Sanctuary.Tests
         }
 
         [Test]
+        public void RiftIncome_IsCreditedOnExit()
+        {
+            var f = CreateFixture(entryRow: 1);
+            f.Grid.GetOrCreateTile(new GridCoordinate(2, 2)).MarkSanctuaryRift(SanctuaryRiftSubtype.Vein);
+            Step(f, 1, 2);
+            Step(f, 2, 2);
+            for (var frame = 0; frame < 60; frame++) f.System.Tick(1f / 60f);
+            var exitRow = f.System.ActiveSanctuary.ExitRow;
+            for (var row = 3; row <= exitRow; row++) Step(f, row, 2);
+
+            Assert.AreEqual(Sanctuary.RiftVeinIncomePerSecond, f.Mana.Total);
+        }
+
+        [Test]
         public void Dispose_StopsReacting()
         {
             var f = CreateFixture(entryRow: 1);
