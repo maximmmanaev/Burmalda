@@ -125,10 +125,8 @@ namespace Burmalda.Core
             // TunnelGrid.ClaimRow — сейчас это Generation.SegmentRowProvider,
             // переходное состояние сосуществования двух генераторов на одной
             // сетке, docs/wiki/roadmap.md) — этот генератор его не трогает.
-            // Проверка ПО КОНСТРУКЦИИ исключает двойную запись в одну плиту:
-            // пока ряд не заявлен, только этот генератор пишет в его плиты;
-            // как только заявлен — этот генератор не пишет уже никогда,
-            // третьего состояния нет.
+            // A later claim removes this generator's untouched role, while
+            // preserving subsequent gameplay changes.
             if (_grid.IsRowClaimed(tile.Coordinate.Row)) return;
 
             // Плита зарезервирована как цель другого триггера — остаётся
@@ -136,6 +134,7 @@ namespace Burmalda.Core
             // собственного броска не получает.
             if (_reservedTrapTargets.Remove(tile.Coordinate)) return;
 
+            using var scope = new Tile.RoleWriteScope(Tile.RoleWriteSource.LegacyGenerated);
             var roll = _random01();
             if (roll < BlockedThreshold) tile.MarkBlocked();
             else if (roll < FallingRockThreshold)

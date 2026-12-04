@@ -83,15 +83,18 @@ namespace Burmalda.Core
         /// засеять тот же ряд собственным случайным броском, пока оба
         /// генератора работают одновременно на одной сетке (переходное
         /// состояние — см. <c>Movement.TunnelObstacleController</c> и
-        /// docs/wiki/roadmap.md). Вызывать ДО первого <see cref="GetOrCreateTile"/>
-        /// для любой плиты этого ряда — <see cref="TileMaterialized"/>
-        /// стреляет синхронно внутри <see cref="GetOrCreateTile"/>, и если
-        /// ряд ещё не помечен claimed на этот момент, <see cref="TunnelObstacleGenerator"/>
-        /// успеет откликнуться раньше, чем вызывающий код применит свой
-        /// собственный контент. Идемпотентно — повторный вызов для уже
-        /// помеченного ряда ничего не меняет.
+        /// docs/wiki/roadmap.md). Call before materializing template tiles because
+        /// <see cref="TileMaterialized"/> is synchronous. If the legacy generator
+        /// wrote first, the first claim removes only its role without subsequent
+        /// runtime changes. Repeated claims do nothing.
         /// </summary>
-        public void ClaimRow(int row) => _claimedRows.Add(row);
+        public void ClaimRow(int row)
+        {
+            if (!_claimedRows.Add(row)) return;
+            for (var column = 0; column < Width; column++)
+                if (TryGetTile(new GridCoordinate(row, column), out var tile))
+                    tile.RemoveUnclaimedLegacyRole();
+        }
 
         /// <summary>Ряд помечен через <see cref="ClaimRow"/> — см. её doc-комментарий.</summary>
         public bool IsRowClaimed(int row) => _claimedRows.Contains(row);
