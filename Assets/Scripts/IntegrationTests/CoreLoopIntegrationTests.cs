@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Collections.Generic;
+using System.Linq;
 using Burmalda.Altar;
 using Burmalda.Artifacts;
 using Burmalda.Bootstrap;
@@ -9,6 +11,7 @@ using Burmalda.Decay;
 using Burmalda.Movement;
 using Burmalda.Sanctuary;
 using Burmalda.RunLifecycle;
+using Burmalda.Generation;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -255,6 +258,280 @@ namespace Burmalda.IntegrationTests
 
             Assert.IsTrue(advanced, "Плита-Алтарь сама по себе не препятствие — ход должен засчитаться.");
             Assert.IsTrue(reached);
+        }
+
+        [Test]
+        public void GeneratedTwoYarus_CollectAndEvacuateBothSarcophagi()
+        {
+            SetUp();
+            using var provider = InstallSeededGenerator();
+            provider.EnsureCoveredThrough(300);
+
+            var entries = _input.Grid.MaterializedTiles.Where(t => t.IsSanctuaryEntry)
+                .Select(t => t.Coordinate.Row).Distinct().OrderBy(r => r).Take(2).ToArray();
+            Assert.AreEqual(2, entries.Length);
+            Assert.AreEqual(1, provider.CurrentYarus);
+            Assert.AreEqual(0, _bootstrap.DepthTier.CurrentTier);
+            Assert.AreEqual(1, _inputObject.GetComponents<SanctuaryController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<SegmentGenerationController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<RunController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<TrailDecayController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<CurrencyController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<AltarController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<CampController>().Length);
+            Assert.AreEqual(1, _inputObject.GetComponents<TrapSystemsController>().Length);
+
+            var picks = 0;
+            _bootstrap.Altar.PickCompleted += _ => picks++;
+            var sarcophagi = 0;
+            _bootstrap.Sanctuary.SarcophagusTaken += () => sarcophagi++;
+            var systemField = typeof(SanctuaryController).GetField("_system", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.IsNotNull(systemField);
+            var sanctuarySystem = (SanctuaryRunSystem)systemField.GetValue(_bootstrap.Sanctuary);
+            var exits = 0;
+            var completed = 0;
+            var manaChanges = new List<int>();
+            _bootstrap.Currency.RunManaCrystals.Changed += value => manaChanges.Add(value);
+            sanctuarySystem.Exited += _ => exits++;
+            Burmalda.Sanctuary.Sanctuary previous = null;
+
+            foreach (var entry in entries)
+            {
+                var altarRow = Enumerable.Range(_input.Trail.CurrentPosition.Row + 1, entry - _input.Trail.CurrentPosition.Row - 1)
+                    .First(row => provider.TryGetAltarSpot(row, out var yarus, out var ordinal) && yarus == completed + 1 && ordinal == 1);
+                WalkTo(new GridCoordinate(altarRow, 2));
+                WalkTo(new GridCoordinate(entry, 2));
+                Assert.AreEqual(completed + 1, provider.CurrentYarus);
+                var sanctuary = _bootstrap.Sanctuary.ActiveSanctuary;
+                Assert.IsNotNull(sanctuary);
+                Assert.IsTrue(sanctuary.IsActive);
+                Assert.AreEqual(entry, sanctuary.EntryRow);
+                Assert.AreNotSame(previous, sanctuary);
+                var tiles = _input.Grid.MaterializedTiles.Where(t => t.Coordinate.Row > entry && t.Coordinate.Row < sanctuary.ExitRow).ToArray();
+                var sarcophagus = tiles.Single(t => t.HasSarcophagus).Coordinate;
+                var rift = tiles.Single(t => t.SanctuaryTile == SanctuaryTileKind.Rift).Coordinate;
+                WalkTo(sarcophagus);
+                Assert.AreEqual(exits + 1, sarcophagi);
+                Assert.AreEqual(GodTable.ForYarus(completed + 1).God, _bootstrap.Camp.Carried.Items[completed].God);
+                WalkTo(rift);
+                var incomeBeforeRift = sanctuary.AccumulatedIncome;
+                for (var frame = 0; frame < 60; frame++) sanctuarySystem.Tick(1f / 60f);
+                Assert.Greater(sanctuary.AccumulatedIncome, incomeBeforeRift);
+                sanctuarySystem.Tick(1.1f / Burmalda.Sanctuary.Sanctuary.DefaultCollapseRowsPerSecond);
+                Assert.AreEqual(LethalTrapType.Lava, _input.Grid.GetOrCreateTile(new GridCoordinate(entry + 1, 0)).LethalTrap);
+                var income = sanctuary.AccumulatedIncome;
+                var beforeExit = _bootstrap.Currency.RunManaCrystals.Total;
+                WalkTo(new GridCoordinate(sanctuary.ExitRow, 2));
+                Assert.IsTrue(sanctuary.HasExited);
+                Assert.GreaterOrEqual(_bootstrap.Currency.RunManaCrystals.Total - beforeExit, income);
+                Assert.AreEqual(income, manaChanges[manaChanges.Count - 1] - manaChanges[manaChanges.Count - 2]);
+                Assert.AreEqual(++completed, exits);
+                Assert.AreEqual(completed, _bootstrap.DepthTier.CurrentTier);
+                previous = sanctuary;
+            }
+
+            Assert.GreaterOrEqual(picks, 2);
+            Assert.AreEqual(2, _bootstrap.Camp.Carried.Count);
+            var mana = _bootstrap.Currency.RunManaCrystals.Total;
+            var coins = _bootstrap.Currency.Coins.Balance;
+            ReturnConversionResult? result = null;
+            _bootstrap.Camp.Evacuation.Returned += value => result = value;
+            Assert.IsTrue(_bootstrap.Camp.Evacuation.Evacuate());
+            Assert.IsFalse(_bootstrap.Camp.Evacuation.Evacuate());
+            Assert.AreEqual(mana, result.Value.Mana);
+            Assert.AreEqual(ManaConversion.CoinsFor(mana, EvacuationSystem.ManaToCoinsRate), result.Value.TotalCoins);
+            Assert.AreEqual(coins + result.Value.TotalCoins, _bootstrap.Currency.Coins.Balance);
+            Assert.AreEqual(0, _bootstrap.Currency.RunManaCrystals.Total);
+            Assert.AreEqual(2, _bootstrap.Camp.Camp.UnopenedSarcophagi.Count);
+            Assert.AreEqual(GodTable.ForYarus(1).God, _bootstrap.Camp.Camp.UnopenedSarcophagi[0].God);
+            Assert.AreEqual(GodTable.ForYarus(2).God, _bootstrap.Camp.Camp.UnopenedSarcophagi[1].God);
+            Assert.AreEqual(2, _bootstrap.Sanctuary.DepthRecord.BestTier);
+            Assert.IsFalse(_input.IsAlive);
+
+            var oldGrid = _input.Grid;
+            var oldCollapsed = oldGrid.GetOrCreateTile(new GridCoordinate(entries[0] + 1, 0));
+            Assert.AreEqual(LethalTrapType.Lava, oldCollapsed.LethalTrap);
+            var oldSanctuary = _bootstrap.Sanctuary.ActiveSanctuary;
+            var camp = _bootstrap.Camp.Camp;
+            var finalCoins = _bootstrap.Currency.Coins.Balance;
+            var controllers = new MonoBehaviour[] { _inputObject.GetComponent<TrailDecayController>(),
+                _inputObject.GetComponent<RunController>(), _bootstrap.Segments, _bootstrap.Currency,
+                _bootstrap.Altar, _bootstrap.Sanctuary, _bootstrap.Camp };
+            foreach (var controller in controllers) InvokePrivate(controller, "OnEnable");
+            try
+            {
+                _input.Restart();
+                InvokePrivate(_bootstrap.Camp, "Update");
+                Assert.AreNotSame(oldGrid, _input.Grid);
+                Assert.IsFalse(_input.Grid.IsRowClaimed(entries[1]));
+                var newTile = _input.Grid.GetOrCreateTile(oldCollapsed.Coordinate);
+                Assert.AreNotSame(oldCollapsed, newTile);
+                Assert.IsNull(newTile.LethalTrap);
+                Assert.IsFalse(newTile.HasRuntimeRoleChanges);
+                Assert.IsNull(_bootstrap.Sanctuary.ActiveSanctuary);
+                Assert.IsTrue(oldSanctuary.HasExited);
+                Assert.AreEqual(0, _bootstrap.DepthTier.CurrentTier);
+                Assert.AreEqual(2, _bootstrap.Sanctuary.DepthRecord.BestTier);
+                Assert.AreEqual(0, _bootstrap.Currency.RunManaCrystals.Total);
+                Assert.AreEqual(0, _bootstrap.Camp.Carried.Count);
+                Assert.AreSame(camp, _bootstrap.Camp.Camp);
+                Assert.AreEqual(2, camp.UnopenedSarcophagi.Count);
+                Assert.AreEqual(finalCoins, _bootstrap.Currency.Coins.Balance);
+                Assert.IsTrue(_input.IsAlive);
+            }
+            finally
+            {
+                foreach (var controller in controllers) InvokePrivate(controller, "OnDisable");
+            }
+        }
+
+        [Test]
+        public void SanctuaryCollapse_OffersFateAndDeathLosesCarriedRewards()
+        {
+            SetUp();
+            using var provider = InstallSeededGenerator();
+            provider.EnsureCoveredThrough(150);
+            var entry = _input.Grid.MaterializedTiles.Where(t => t.IsSanctuaryEntry).Min(t => t.Coordinate.Row);
+            WalkTo(new GridCoordinate(entry, 2));
+            var sanctuary = _bootstrap.Sanctuary.ActiveSanctuary;
+            var sarcophagus = _input.Grid.MaterializedTiles.Single(t => t.HasSarcophagus &&
+                t.Coordinate.Row > entry && t.Coordinate.Row < sanctuary.ExitRow).Coordinate;
+            WalkTo(sarcophagus);
+            Assert.AreEqual(1, _bootstrap.Camp.Carried.Count);
+            Assert.Greater(_bootstrap.Currency.RunManaCrystals.Total, 0);
+            var run = _inputObject.GetComponent<RunController>().RunState;
+            var offered = 0;
+            run.FateRollOffered += _ => offered++;
+            var system = (SanctuaryRunSystem)typeof(SanctuaryController).GetField("_system", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_bootstrap.Sanctuary);
+
+            system.Tick((sarcophagus.Row - entry + 1f) /
+                (Burmalda.Sanctuary.Sanctuary.DefaultCollapseRowsPerSecond * Burmalda.Sanctuary.Sanctuary.SarcophagusCollapseMultiplier));
+
+            Assert.AreEqual(1, offered);
+            Assert.IsTrue(run.IsAwaitingFate);
+            run.DeclineFate();
+            Assert.IsFalse(run.IsAlive);
+            Assert.IsFalse(_input.IsAlive);
+            Assert.AreEqual(0, _bootstrap.Currency.RunManaCrystals.Total);
+            Assert.AreEqual(0, _bootstrap.Camp.Carried.Count);
+            Assert.AreEqual(0, _bootstrap.Camp.Camp.UnopenedSarcophagi.Count);
+        }
+
+        [Test]
+        public void RestartInsideSanctuary_DiscardsRunStateAndKeepsCamp()
+        {
+            SetUp();
+            using var provider = InstallSeededGenerator();
+            provider.EnsureCoveredThrough(150);
+            var entry = _input.Grid.MaterializedTiles.Where(t => t.IsSanctuaryEntry).Min(t => t.Coordinate.Row);
+            WalkTo(new GridCoordinate(entry, 2));
+            var oldGrid = _input.Grid;
+            var oldSanctuary = _bootstrap.Sanctuary.ActiveSanctuary;
+            var camp = _bootstrap.Camp.Camp;
+            var controllers = new MonoBehaviour[] { _inputObject.GetComponent<TrailDecayController>(),
+                _inputObject.GetComponent<RunController>(), _bootstrap.Segments, _bootstrap.Currency,
+                _bootstrap.Altar, _bootstrap.Sanctuary, _bootstrap.Camp };
+            foreach (var controller in controllers) InvokePrivate(controller, "OnEnable");
+            try
+            {
+                _input.Restart();
+                InvokePrivate(_bootstrap.Camp, "Update");
+                Assert.AreNotSame(oldGrid, _input.Grid);
+                Assert.IsTrue(oldSanctuary.IsActive);
+                Assert.IsNull(_bootstrap.Sanctuary.ActiveSanctuary);
+                Assert.IsFalse(_input.Grid.IsRowClaimed(entry));
+                Assert.AreSame(camp, _bootstrap.Camp.Camp);
+                Assert.AreEqual(0, _bootstrap.Currency.RunManaCrystals.Total);
+                Assert.AreEqual(0, _bootstrap.Camp.Carried.Count);
+                Assert.IsTrue(_input.IsAlive);
+            }
+            finally
+            {
+                foreach (var controller in controllers) InvokePrivate(controller, "OnDisable");
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GeneratedRows_AgreeAcrossLegacyInitializationOrders(bool legacyFirst)
+        {
+            SetUp();
+            using var obstacles = new TunnelObstacleGenerator(_input.Grid, () => 0f);
+            using var earlyReveal = legacyFirst ? new TunnelGridReveal(_input.Grid, _input.Trail) : null;
+            using var provider = InstallSeededGenerator();
+            using var lateReveal = legacyFirst ? null : new TunnelGridReveal(_input.Grid, _input.Trail);
+            provider.EnsureCoveredThrough(30);
+
+            var referenceGrid = new TunnelGrid(Width);
+            var referenceTrail = new GridTraceTrail(referenceGrid, new GridCoordinate(0, 2));
+            var selector = new SegmentSelector(SegmentTemplateCatalog.All, new RunSeed(42));
+            using var reference = new SegmentRowProvider(referenceGrid, referenceTrail, selector, _ => 1,
+                YarusProgression.TunnelRows(1), YarusProgression.TunnelRows);
+            reference.EnsureCoveredThrough(30);
+            for (var row = 1; row <= 30; row++)
+            for (var column = 0; column < Width; column++)
+            {
+                var coordinate = new GridCoordinate(row, column);
+                var expected = referenceGrid.GetOrCreateTile(coordinate);
+                var actual = _input.Grid.GetOrCreateTile(coordinate);
+                Assert.IsTrue(_input.Grid.IsRowClaimed(row));
+                Assert.AreEqual(expected.IsBlocked, actual.IsBlocked, $"{coordinate}");
+                Assert.AreEqual(expected.LethalTrap, actual.LethalTrap, $"{coordinate}");
+                Assert.AreEqual(expected.IsTrapTrigger, actual.IsTrapTrigger, $"{coordinate}");
+                Assert.AreEqual(expected.IsManaSource, actual.IsManaSource, $"{coordinate}");
+                Assert.AreEqual(expected.IsAltar, actual.IsAltar, $"{coordinate}");
+                var roles = new[] { actual.IsBlocked, actual.LethalTrap.HasValue, actual.IsTrapTrigger,
+                    actual.IsManaSource, actual.IsGateVault, actual.IsAltar, actual.IsSanctuaryEntry,
+                    actual.IsLever, actual.IsGated };
+                Assert.LessOrEqual(roles.Count(active => active), 1, $"Conflicting roles at {coordinate}.");
+            }
+        }
+
+        private SegmentRowProvider InstallSeededGenerator()
+        {
+            var field = typeof(SegmentGenerationController).GetField("_provider", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.IsNotNull(field);
+            Assert.IsNull(field.GetValue(_bootstrap.Segments));
+            var selector = new SegmentSelector(SegmentTemplateCatalog.All, new RunSeed(42));
+            var provider = new SegmentRowProvider(_input.Grid, _input.Trail, selector, _ => 1,
+                YarusProgression.TunnelRows(1), YarusProgression.TunnelRows);
+            field.SetValue(_bootstrap.Segments, provider);
+            typeof(SegmentGenerationController).GetProperty("RunSeedValue").GetSetMethod(true)
+                .Invoke(_bootstrap.Segments, new object[] { 42 });
+            return provider;
+        }
+
+        private void WalkTo(GridCoordinate destination)
+        {
+            var start = _input.Trail.CurrentPosition;
+            var queue = new Queue<GridCoordinate>();
+            var previous = new Dictionary<GridCoordinate, GridCoordinate>();
+            queue.Enqueue(start);
+            previous[start] = start;
+            while (queue.Count > 0 && !previous.ContainsKey(destination))
+            {
+                var current = queue.Dequeue();
+                foreach (var next in _input.Grid.GetNeighbors(current))
+                {
+                    if (next.Row > destination.Row || previous.ContainsKey(next) || !_input.Grid.TryGetTile(next, out var tile)) continue;
+                    if (tile.IsBlocked || tile.IsDestroyed || tile.LethalTrap.HasValue || (tile.IsGated && !tile.IsLeverGateOpen)) continue;
+                    previous[next] = current;
+                    queue.Enqueue(next);
+                }
+            }
+            Assert.IsTrue(previous.ContainsKey(destination), $"No safe route from {start} to {destination}.");
+            var path = new Stack<GridCoordinate>();
+            for (var cursor = destination; !cursor.Equals(start); cursor = previous[cursor]) path.Push(cursor);
+            while (path.Count > 0)
+            {
+                var next = path.Pop();
+                Assert.IsTrue(_input.Trail.TryAdvanceTo(next), $"Failed to move to {next}.");
+                var session = _bootstrap.Altar.ActiveSession;
+                if (session == null) continue;
+                Assert.IsTrue(session.Pick(session.Options[0].Id));
+                if (session.State == AltarPickState.ChoosingReplacement)
+                    Assert.IsTrue(session.Replace(session.ReplaceCandidates[0].Id));
+            }
         }
 
         private static void InvokePrivate(object target, string methodName, params object[] args)
