@@ -373,19 +373,8 @@ namespace Burmalda.Generation
             for (var localRow = 0; localRow < template.RowCount; localRow++)
                 _grid.ClaimRow(baseRow + localRow);
 
-            // Доработка хотфикса «разрешение конфликта выбрано неверно»
-            // (владелец, 2026-09-16): ClaimRow выше — best-effort, не
-            // гарантия (TunnelGridReveal может материализовать ряды ДО
-            // того, как этот SegmentRowProvider вообще создан, см.
-            // Generation.Tests.SegmentGenerationCoexistenceTests.
-            // RevealedBeforeClaimed_ObstacleGeneratorWins_TemplateTriggerWins).
-            // Явный источник — вторая, независимая от порядка линия обороны:
-            // этот метод пишет авторский контент шаблона, Tile.GuardAgainstConflictingRole
-            // обязан отдать ему приоритет над Core.TunnelObstacleGenerator
-            // независимо от того, кто из двух дописался до плиты первым.
-            // Исключение — ApplyExtraTrapDensity ниже: случайный ролл, не
-            // авторский контент, сам сужает область до Generated (доработка
-            // PR #290, п.3, см. её вызов).
+            // ClaimRow removes only untouched legacy roles. Authored writes
+            // still use the role guard; runtime tile changes are preserved below.
             using var _ = new Tile.RoleWriteScope(Tile.RoleWriteSource.Authored);
 
             // Первый проход — собрать координату рычага и все координаты его
@@ -407,6 +396,7 @@ namespace Burmalda.Generation
             {
                 var coordinate = new GridCoordinate(baseRow + localRow, column);
                 var tile = _grid.GetOrCreateTile(coordinate);
+                if (tile.HasRuntimeRoleChanges) continue;
                 ApplyTileType(tile, coordinate, template.TileAt(localRow, column), gateTargets, leverCoordinate, template, localRow, column);
             }
         }

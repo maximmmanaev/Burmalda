@@ -36,6 +36,215 @@ namespace Burmalda.Generation.Tests
         }
 
         [Test]
+        public void RevealedBeforeClaimed_OpenTemplateKeepsRouteAccessible()
+        {
+            var grid = new TunnelGrid(Width);
+            var trail = new GridTraceTrail(grid, new GridCoordinate(0, 2));
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysBlock());
+            using var reveal = new TunnelGridReveal(grid, trail);
+            var template = new SegmentTemplate("route", 1, SegmentRewardTag.Coins,
+                OpenRowsWithOneBlock(5, blockedRow: 2, blockedColumn: 1));
+            Assert.IsTrue(SegmentReachabilityValidator.IsTraversable(template));
+            var selector = new SegmentSelector(new List<SegmentTemplate> { template }, new RunSeed(1));
+            using var segments = new SegmentRowProvider(grid, trail, selector, _ => 1, rowsPerTier: 1000000);
+
+            for (var column = 0; column < Width; column++)
+                Assert.IsFalse(grid.GetOrCreateTile(new GridCoordinate(1, column)).IsBlocked,
+                    $"Open template tile (1,{column}) must remain accessible.");
+            for (var row = 1; row <= 5; row++)
+                Assert.IsTrue(trail.TryAdvanceTo(new GridCoordinate(row, 2)), $"Route blocked at row {row}.");
+        }
+
+        [Test]
+        public void RevealedBeforeClaimed_PreservesRuntimeChangeAndClearsUntouchedWalls()
+        {
+            var grid = new TunnelGrid(Width);
+            var trail = new GridTraceTrail(grid, new GridCoordinate(0, 2));
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysBlock());
+            using var reveal = new TunnelGridReveal(grid, trail);
+            var changed = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            changed.TransitionToBlocked();
+            var template = new SegmentTemplate("runtime", 1, SegmentRewardTag.Coins,
+                OpenRowsWithOneBlock(5, 2, 1));
+            var selector = new SegmentSelector(new List<SegmentTemplate> { template }, new RunSeed(1));
+            using var segments = new SegmentRowProvider(grid, trail, selector, _ => 1, rowsPerTier: 1000000);
+
+            Assert.IsTrue(changed.IsBlocked);
+            Assert.IsFalse(grid.GetOrCreateTile(new GridCoordinate(1, 1)).IsBlocked);
+            grid.ClaimRow(1);
+            Assert.IsTrue(changed.IsBlocked);
+        }
+
+        [Test]
+        public void RevealedBeforeClaimed_AuthoredTriggerPreservesRuntimeLava()
+        {
+            var grid = new TunnelGrid(Width);
+            var trail = new GridTraceTrail(grid, new GridCoordinate(0, 2));
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysBlock());
+            using var reveal = new TunnelGridReveal(grid, trail);
+            var changed = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            changed.TransitionToLethalTrap(LethalTrapType.Lava);
+            var tiles = OpenRowsWithOneBlock(5, 2, 1);
+            tiles[0, 0] = SegmentTileType.BombTrigger;
+            var selector = new SegmentSelector(new List<SegmentTemplate> { new SegmentTemplate("runtime", 1, SegmentRewardTag.Coins, tiles) }, new RunSeed(1));
+            using var segments = new SegmentRowProvider(grid, trail, selector, _ => 1, rowsPerTier: 1000000);
+
+            Assert.AreEqual(LethalTrapType.Lava, changed.LethalTrap);
+            Assert.IsFalse(changed.IsBombTrigger);
+        }
+
+        [Test]
+        public void RevealedBeforeClaimed_PreservesAuthoredRoles()
+        {
+            var grid = new TunnelGrid(Width);
+            var trail = new GridTraceTrail(grid, new GridCoordinate(0, 2));
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysBlock());
+            using var reveal = new TunnelGridReveal(grid, trail);
+            var tiles = new SegmentTileType[5, Width];
+            tiles[0, 0] = SegmentTileType.SanctuaryEntry;
+            tiles[1, 0] = SegmentTileType.ManaSource;
+            tiles[2, 0] = SegmentTileType.BombTrigger;
+            tiles[3, 0] = SegmentTileType.Sarcophagus;
+            tiles[4, 0] = SegmentTileType.Altar;
+            var template = new SegmentTemplate("authored", 1, SegmentRewardTag.Coins, tiles);
+            var selector = new SegmentSelector(new List<SegmentTemplate> { template }, new RunSeed(1));
+            using var segments = new SegmentRowProvider(grid, trail, selector, _ => 1, rowsPerTier: 1000000);
+
+            Assert.IsTrue(grid.GetOrCreateTile(new GridCoordinate(1, 0)).IsSanctuaryEntry);
+            Assert.IsTrue(grid.GetOrCreateTile(new GridCoordinate(2, 0)).IsManaSource);
+            Assert.IsTrue(grid.GetOrCreateTile(new GridCoordinate(3, 0)).IsBombTrigger);
+            Assert.IsTrue(grid.GetOrCreateTile(new GridCoordinate(4, 0)).HasSarcophagus);
+            Assert.IsTrue(grid.GetOrCreateTile(new GridCoordinate(5, 0)).IsAltar);
+            for (var row = 1; row <= 5; row++)
+                Assert.IsFalse(grid.GetOrCreateTile(new GridCoordinate(row, 0)).IsBlocked);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        public void ClaimRow_RemovesOnlyTheLegacyGeneratedRole(int role)
+        {
+            var rolls = new[] { 0f, TunnelObstacleGenerator.BlockedThreshold,
+                TunnelObstacleGenerator.FallingRockThreshold, TunnelObstacleGenerator.LavaThreshold,
+                TunnelObstacleGenerator.BombThreshold, TunnelObstacleGenerator.ArrowWaveThreshold };
+            var grid = new TunnelGrid(Width);
+            using var obstacles = new TunnelObstacleGenerator(grid, () => rolls[role]);
+            var tile = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            Assert.IsTrue(tile.IsBlocked || tile.LethalTrap.HasValue || tile.IsTrapTrigger);
+
+            grid.ClaimRow(1);
+
+            Assert.IsFalse(tile.IsBlocked);
+            Assert.IsNull(tile.LethalTrap);
+            Assert.IsFalse(tile.IsTrapTrigger);
+        }
+
+        [Test]
+        public void ClaimRow_PreservesAnAlreadyAuthoredIdenticalLavaRole()
+        {
+            var grid = new TunnelGrid(Width);
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysLava());
+            var tile = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            using (new Tile.RoleWriteScope(Tile.RoleWriteSource.Authored))
+                tile.MarkLethalTrap(LethalTrapType.Lava);
+
+            grid.ClaimRow(1);
+
+            Assert.AreEqual(LethalTrapType.Lava, tile.LethalTrap);
+        }
+
+        [Test]
+        public void ClaimRow_PreservesIdenticalRoleWrittenByAnotherGenerator()
+        {
+            var grid = new TunnelGrid(Width);
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysBlock());
+            var tile = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            tile.MarkBlocked();
+
+            grid.ClaimRow(1);
+
+            Assert.IsTrue(tile.IsBlocked);
+        }
+
+        [Test]
+        public void ClaimRow_PreservesTriggeredLegacyBomb()
+        {
+            var grid = new TunnelGrid(Width);
+            using var obstacles = new TunnelObstacleGenerator(grid, () => TunnelObstacleGenerator.LavaThreshold);
+            var tile = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            Assert.IsTrue(tile.IsBombTrigger);
+            tile.BeginBombWarning();
+
+            grid.ClaimRow(1);
+
+            Assert.IsTrue(tile.IsBombTrigger);
+            Assert.IsTrue(tile.IsBombWarningActive);
+        }
+
+        [Test]
+        public void ClaimRow_PreservesRevealedLegacyTrigger()
+        {
+            var grid = new TunnelGrid(Width);
+            using var obstacles = new TunnelObstacleGenerator(grid, () => TunnelObstacleGenerator.LavaThreshold);
+            var tile = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            tile.RevealDangerSignature();
+
+            grid.ClaimRow(1);
+
+            Assert.IsTrue(tile.IsBombTrigger);
+            Assert.IsTrue(tile.IsDangerSignatureRevealed);
+        }
+
+        [Test]
+        public void CoveredRows_PreserveLaterRuntimeChanges()
+        {
+            var grid = new TunnelGrid(Width);
+            var trail = new GridTraceTrail(grid, new GridCoordinate(0, 2));
+            var template = new SegmentTemplate("route", 1, SegmentRewardTag.Coins, OpenRowsWithOneBlock(5, 2, 1));
+            var selector = new SegmentSelector(new List<SegmentTemplate> { template }, new RunSeed(1));
+            using var segments = new SegmentRowProvider(grid, trail, selector, _ => 1, rowsPerTier: 1000000);
+            using var obstacles = new TunnelObstacleGenerator(grid, AlwaysBlock());
+            var tile = grid.GetOrCreateTile(new GridCoordinate(1, 0));
+            tile.TransitionToLethalTrap(LethalTrapType.Lava);
+
+            grid.ClaimRow(1);
+            segments.EnsureCoveredThrough(10);
+
+            Assert.AreEqual(LethalTrapType.Lava, tile.LethalTrap);
+            Assert.IsFalse(tile.IsBlocked);
+        }
+
+        [Test]
+        public void Restart_RebuildsOwnershipForNewGrid()
+        {
+            var host = new GameObject("OwnershipRestart");
+            try
+            {
+                var input = host.AddComponent<GridTraceInputController>();
+                InvokePrivate(input, "Awake");
+                var segments = host.AddComponent<SegmentGenerationController>();
+                InvokePrivate(segments, "Awake");
+                InvokePrivate(segments, "OnEnable");
+                segments.EnsureBuilt();
+                var oldGrid = input.Grid;
+                var oldTile = oldGrid.GetOrCreateTile(new GridCoordinate(1, 0));
+                oldTile.TransitionToLethalTrap(LethalTrapType.Lava);
+
+                input.Restart();
+                segments.EnsureBuilt();
+
+                Assert.AreNotSame(oldGrid, input.Grid);
+                Assert.IsTrue(input.Grid.IsRowClaimed(1));
+                Assert.AreEqual(LethalTrapType.Lava, oldTile.LethalTrap);
+                Assert.IsFalse(input.Grid.GetOrCreateTile(new GridCoordinate(1, 0)).HasRuntimeRoleChanges);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
         public void CoexistingGenerators_SegmentCoveredRows_NeverConsumeObstacleGeneratorRoll()
         {
             var grid = new TunnelGrid(Width);

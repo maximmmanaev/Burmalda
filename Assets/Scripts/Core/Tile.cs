@@ -125,7 +125,13 @@ namespace Burmalda.Core
         /// </returns>
         private bool GuardAgainstConflictingRole(bool alreadyThisRole, string incomingRole)
         {
-            if (alreadyThisRole) return true;
+            if (alreadyThisRole)
+            {
+                if (CurrentWriteSource == RoleWriteSource.Authored ||
+                    (_activeRoleSource == RoleWriteSource.LegacyGenerated && CurrentWriteSource == RoleWriteSource.Generated))
+                    _activeRoleSource = CurrentWriteSource;
+                return true;
+            }
 
             var existing = ActiveExclusiveRoleName();
             if (existing == null)
@@ -140,7 +146,7 @@ namespace Burmalda.Core
             // независимо от порядка. Одинаковые источники — приоритет
             // ничего не различает, порядок остаётся единственным критерием
             // (и единственный случай, где строгий режим ещё бросает).
-            var resolvedByPriority = incomingSource != existingSource;
+            var resolvedByPriority = (incomingSource == RoleWriteSource.Authored) != (existingSource == RoleWriteSource.Authored);
             var incomingWins = resolvedByPriority && incomingSource == RoleWriteSource.Authored;
             var winnerRole = incomingWins ? incomingRole : existing;
             var loserRole = incomingWins ? existing : incomingRole;
@@ -193,6 +199,15 @@ namespace Burmalda.Core
         /// <summary>Источник, записавший текущую активную эксклюзивную роль этой плиты — см. doc-комментарий <see cref="GuardAgainstConflictingRole"/> (доработка «разрешение конфликта выбрано неверно»). Бессмысленно, пока роль не установлена.</summary>
         private RoleWriteSource _activeRoleSource;
 
+        /// <summary>Runtime changes take precedence over late generation.</summary>
+        public bool HasRuntimeRoleChanges { get; private set; }
+
+        internal void RemoveUnclaimedLegacyRole()
+        {
+            if (!HasRuntimeRoleChanges && _activeRoleSource == RoleWriteSource.LegacyGenerated)
+                ClearActiveExclusiveRole();
+        }
+
         /// <summary>
         /// Строгий режим стража ролей — см. doc-комментарий
         /// <see cref="GuardAgainstConflictingRole"/>. По умолчанию false.
@@ -216,11 +231,14 @@ namespace Burmalda.Core
         /// </summary>
         public enum RoleWriteSource
         {
-            /// <summary>Процедурный легаси-генератор (<c>Core.TunnelObstacleGenerator</c>) — значение по умолчанию, никто явно не оборачивает его вызовы в <see cref="RoleWriteScope"/>.</summary>
+            /// <summary>Procedural generation, the default source.</summary>
             Generated,
 
-            /// <summary>Авторский контент, утверждённый владельцем (<c>Generation.SegmentRowProvider</c> — шаблоны и <c>ExtraTrapDensity</c>). Требует явного <see cref="RoleWriteScope"/> вокруг записывающих вызовов.</summary>
+            /// <summary>Authored segment content.</summary>
             Authored,
+
+            /// <summary>Legacy generator role, replaceable when its row is claimed.</summary>
+            LegacyGenerated,
         }
 
         /// <summary>
@@ -335,6 +353,7 @@ namespace Burmalda.Core
         public bool DefuseTrapTrigger()
         {
             if (!IsTrapTrigger) return false;
+            HasRuntimeRoleChanges = true;
             ArrowWaveTargetRow = null;
             ArrowWaveDirection = null;
             IsBombTrigger = false;
@@ -350,6 +369,7 @@ namespace Burmalda.Core
         public bool BreakWall()
         {
             if (!IsBlocked) return false;
+            HasRuntimeRoleChanges = true;
             IsBlocked = false;
             return true;
         }
@@ -374,6 +394,7 @@ namespace Burmalda.Core
         /// </summary>
         public void TransitionToBlocked()
         {
+            HasRuntimeRoleChanges = true;
             IsBlocked = true;
         }
 
@@ -393,7 +414,7 @@ namespace Burmalda.Core
         /// </summary>
         public void MarkLethalTrap(LethalTrapType trapType)
         {
-            if (LethalTrap.HasValue) return;
+            if (LethalTrap.HasValue) { GuardAgainstConflictingRole(true, nameof(LethalTrap)); return; }
             if (!GuardAgainstConflictingRole(false, nameof(LethalTrap))) return;
             LethalTrap = trapType;
         }
@@ -422,6 +443,7 @@ namespace Burmalda.Core
         /// </summary>
         public void TransitionToLethalTrap(LethalTrapType trapType)
         {
+            HasRuntimeRoleChanges = true;
             LethalTrap = trapType;
         }
 
@@ -444,6 +466,7 @@ namespace Burmalda.Core
         /// </summary>
         public void ClearLethalTrap()
         {
+            HasRuntimeRoleChanges = true;
             LethalTrap = null;
         }
 
@@ -474,7 +497,7 @@ namespace Burmalda.Core
         /// </summary>
         public void MarkArrowWaveTrigger(int targetRow, RowWaveDirection direction)
         {
-            if (ArrowWaveTargetRow.HasValue) return;
+            if (ArrowWaveTargetRow.HasValue) { GuardAgainstConflictingRole(true, nameof(ArrowWaveTargetRow)); return; }
             if (!GuardAgainstConflictingRole(false, nameof(ArrowWaveTargetRow))) return;
             ArrowWaveTargetRow = targetRow;
             ArrowWaveDirection = direction;
@@ -493,10 +516,10 @@ namespace Burmalda.Core
         public bool IsBombWarningActive { get; private set; }
 
         /// <summary>Начинает фазу мигания-предупреждения — см. <see cref="IsBombWarningActive"/>. Повторные вызовы — не-op.</summary>
-        public void BeginBombWarning() => IsBombWarningActive = true;
+        public void BeginBombWarning() { HasRuntimeRoleChanges = true; IsBombWarningActive = true; }
 
         /// <summary>Завершает фазу мигания-предупреждения (взрыв наступил) — см. <see cref="IsBombWarningActive"/>. Повторные вызовы — не-op.</summary>
-        public void EndBombWarning() => IsBombWarningActive = false;
+        public void EndBombWarning() { HasRuntimeRoleChanges = true; IsBombWarningActive = false; }
 
         /// <summary>
         /// Issue #260: плита — часть площади взрыва Бомбы, которая ПРЯМО
@@ -512,7 +535,7 @@ namespace Burmalda.Core
         public bool IsBombCollapsed { get; private set; }
 
         /// <summary>Помечает плиту как схлопнувшуюся в дыру от взрыва Бомбы — см. <see cref="IsBombCollapsed"/>. Повторные вызовы — не-op.</summary>
-        public void MarkBombCollapsed() => IsBombCollapsed = true;
+        public void MarkBombCollapsed() { HasRuntimeRoleChanges = true; IsBombCollapsed = true; }
 
         /// <summary>
         /// Плита — триггер ловушки «Бомба» (docs/wiki/traps.md, issue #214):
@@ -532,7 +555,7 @@ namespace Burmalda.Core
         /// </summary>
         public void MarkBombTrigger()
         {
-            if (IsBombTrigger) return;
+            if (IsBombTrigger) { GuardAgainstConflictingRole(true, nameof(IsBombTrigger)); return; }
             if (!GuardAgainstConflictingRole(false, nameof(IsBombTrigger))) return;
             IsBombTrigger = true;
         }
@@ -557,7 +580,7 @@ namespace Burmalda.Core
         /// </summary>
         public void MarkBladeTactTrigger(int targetRow)
         {
-            if (BladeTactTargetRow.HasValue) return;
+            if (BladeTactTargetRow.HasValue) { GuardAgainstConflictingRole(true, nameof(BladeTactTargetRow)); return; }
             if (!GuardAgainstConflictingRole(false, nameof(BladeTactTargetRow))) return;
             BladeTactTargetRow = targetRow;
         }
@@ -599,7 +622,7 @@ namespace Burmalda.Core
         /// </summary>
         public void MarkFallingRockTrigger(GridCoordinate targetCoordinate)
         {
-            if (IsFallingRockTrigger) return;
+            if (IsFallingRockTrigger) { GuardAgainstConflictingRole(true, nameof(IsFallingRockTrigger)); return; }
             if (!GuardAgainstConflictingRole(false, nameof(IsFallingRockTrigger))) return;
             IsFallingRockTrigger = true;
             FallingRockTargetCoordinate = targetCoordinate;
@@ -618,10 +641,10 @@ namespace Burmalda.Core
         public bool IsFallingRockWarningActive { get; private set; }
 
         /// <summary>Начинает фазу предупреждения о падении камня — см. <see cref="IsFallingRockWarningActive"/>. Повторные вызовы — не-op.</summary>
-        public void BeginFallingRockWarning() => IsFallingRockWarningActive = true;
+        public void BeginFallingRockWarning() { HasRuntimeRoleChanges = true; IsFallingRockWarningActive = true; }
 
         /// <summary>Завершает фазу предупреждения (камень упал) — см. <see cref="IsFallingRockWarningActive"/>. Повторные вызовы — не-op.</summary>
-        public void EndFallingRockWarning() => IsFallingRockWarningActive = false;
+        public void EndFallingRockWarning() { HasRuntimeRoleChanges = true; IsFallingRockWarningActive = false; }
 
         /// <summary>
         /// Плита — триггер «Давилки»/«Стены слева»/«Стены справа» (BURMALDA
@@ -673,6 +696,7 @@ namespace Burmalda.Core
         /// <summary>Раскрывает тип триггера этой плиты (вместе с сигнатурой опасности).</summary>
         public void RevealTrapType()
         {
+            HasRuntimeRoleChanges = true;
             IsTrapTypeRevealed = true;
             IsDangerSignatureRevealed = true;
         }
@@ -680,6 +704,7 @@ namespace Burmalda.Core
         /// <summary>Раскрывает сигнатуру опасности этой плиты — см. <see cref="IsDangerSignatureRevealed"/>. Повторные вызовы — не-op.</summary>
         public void RevealDangerSignature()
         {
+            HasRuntimeRoleChanges = true;
             IsDangerSignatureRevealed = true;
         }
 
@@ -742,6 +767,7 @@ namespace Burmalda.Core
         /// <summary>Открывает ворота бокового прохода — вызывается системой активации рычага.</summary>
         public void OpenLeverGate()
         {
+            HasRuntimeRoleChanges = true;
             IsLeverGateOpen = true;
         }
 
@@ -843,6 +869,7 @@ namespace Burmalda.Core
         public bool TakeSarcophagus()
         {
             if (!HasSarcophagus) return false;
+            HasRuntimeRoleChanges = true;
             HasSarcophagus = false;
             return true;
         }
@@ -877,6 +904,7 @@ namespace Burmalda.Core
         public void BeginDecay(float thresholdSeconds)
         {
             if (DecayThresholdSeconds.HasValue) return;
+            HasRuntimeRoleChanges = true;
             DecayThresholdSeconds = thresholdSeconds;
         }
 
