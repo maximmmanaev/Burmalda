@@ -21,6 +21,8 @@ namespace Burmalda.Sanctuary
         /// <summary>ЧЕРНОВОЕ значение [CONFIG]: Мана в секунду с Разлома-Жилы до множителя.</summary>
         public const int RiftVeinIncomePerSecond = 10;
 
+        private double _riftIncomeRemainder;
+
         public Sanctuary(int entryRow, int exitRow, float collapseRowsPerSecond)
         {
             if (exitRow <= entryRow) throw new ArgumentOutOfRangeException(nameof(exitRow), exitRow, "Выход из Святилища должен быть дальше входа.");
@@ -79,11 +81,16 @@ namespace Burmalda.Sanctuary
         /// <summary>Пока игрок стоит на Разломе: копится Мана (подтип Жилы) или множитель (подтип Резонанса).</summary>
         public void TickRift(SanctuaryRiftSubtype subtype, float deltaSeconds)
         {
-            if (!IsActive) return;
+            if (!IsActive || deltaSeconds <= 0f) return;
             if (subtype == SanctuaryRiftSubtype.Resonance)
                 Multiplier.TickRiftResonance(deltaSeconds);
             else
-                AccumulatedIncome += Multiplier.ApplyToIncome((int)(RiftVeinIncomePerSecond * deltaSeconds));
+            {
+                _riftIncomeRemainder += (double)RiftVeinIncomePerSecond * deltaSeconds * Multiplier.CurrentMultiplier;
+                var wholeIncome = (int)_riftIncomeRemainder;
+                AccumulatedIncome += wholeIncome;
+                _riftIncomeRemainder -= wholeIncome;
+            }
         }
 
         /// <summary>Игрок поднял Саркофаг (один на Святилище). Повторный вызов — не-op.</summary>
