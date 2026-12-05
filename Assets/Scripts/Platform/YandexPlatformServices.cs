@@ -17,6 +17,7 @@ namespace Burmalda.Platform
         private bool _readyWanted;
         private bool _readySent;
         private bool _gameplayActive;
+        private bool _gameplaySent;
 
         public YandexPlatformServices(IYandexBridge bridge)
         {
@@ -47,14 +48,16 @@ namespace Burmalda.Platform
         {
             if (_gameplayActive) return;
             _gameplayActive = true;
-            if (IsInitialized) _bridge.GameplayStart();
+            FlushReady();
         }
 
         public void GameplayStop()
         {
             if (!_gameplayActive) return;
             _gameplayActive = false;
-            if (IsInitialized) _bridge.GameplayStop();
+            if (!_gameplaySent) return;
+            _gameplaySent = false;
+            _bridge.GameplayStop();
         }
 
         // Ниже — входы из JS (через PlatformHost).
@@ -64,9 +67,8 @@ namespace Burmalda.Platform
             if (IsInitialized || _failed) return;
             IsInitialized = true;
             Language = string.IsNullOrEmpty(language) ? null : language;
-            FlushReady();
-            if (_gameplayActive) _bridge.GameplayStart();
             Initialized?.Invoke();
+            FlushReady();
         }
 
         public void OnSdkFailed() => _failed = true;
@@ -77,9 +79,17 @@ namespace Burmalda.Platform
 
         private void FlushReady()
         {
-            if (!IsInitialized || !_readyWanted || _readySent) return;
-            _readySent = true;
-            _bridge.Ready();
+            if (!IsInitialized) return;
+            if (_readyWanted && !_readySent)
+            {
+                _readySent = true;
+                _bridge.Ready();
+            }
+            if (_readySent && _gameplayActive && !_gameplaySent)
+            {
+                _gameplaySent = true;
+                _bridge.GameplayStart();
+            }
         }
     }
 }

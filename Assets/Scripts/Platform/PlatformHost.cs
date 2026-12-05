@@ -1,6 +1,7 @@
 using Burmalda.Bootstrap;
 using Burmalda.Movement;
 using Burmalda.RunLifecycle;
+using Burmalda.Camp;
 using UnityEngine;
 
 namespace Burmalda.Platform
@@ -21,6 +22,7 @@ namespace Burmalda.Platform
         private GameplayMarks _marks;
         private GridTraceInputController _input;
         private RunController _run;
+        private EvacuationSystem _evacuation;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -57,27 +59,38 @@ namespace Burmalda.Platform
 
         private void Update()
         {
-            if (_input != null) return;
             var bootstrap = RunBootstrap.Instance;
-            if (bootstrap == null || bootstrap.Input == null || bootstrap.Run == null) return;
+            if (_input == null)
+            {
+                if (bootstrap == null || bootstrap.Input == null || bootstrap.Run == null) return;
+                _input = bootstrap.Input;
+                _run = bootstrap.Run;
+                _input.RunStarted += _marks.RunStarted;
+                _run.RunDied += OnRunDied;
+                // первый RunStarted случился раньше подписки
+                _marks.RunStarted();
+            }
 
-            _input = bootstrap.Input;
-            _run = bootstrap.Run;
-            _input.RunStarted += _marks.RunStarted;
-            _run.RunDied += OnRunDied;
-            // первый RunStarted случился раньше подписки
-            _marks.RunStarted();
+            var evacuation = bootstrap != null && bootstrap.Camp != null ? bootstrap.Camp.Evacuation : null;
+            if (ReferenceEquals(evacuation, _evacuation)) return;
+            if (_evacuation != null) _evacuation.Returned -= OnEvacuated;
+            _evacuation = evacuation;
+            if (_evacuation != null) _evacuation.Returned += OnEvacuated;
         }
 
         private void Disconnect()
         {
             if (_input != null) _input.RunStarted -= _marks.RunStarted;
             if (_run != null) _run.RunDied -= OnRunDied;
+            if (_evacuation != null) _evacuation.Returned -= OnEvacuated;
+            _evacuation = null;
             _input = null;
             _run = null;
         }
 
         private void OnRunDied(string reason) => _marks.RunEnded();
+
+        private void OnEvacuated(ReturnConversionResult result) => _marks.RunEnded();
 
         // Вызываются из .jslib через SendMessage (аргумент — всегда строка).
         private void OnSdkInitialized(string language) => (Services as YandexPlatformServices)?.OnSdkInitialized(language);

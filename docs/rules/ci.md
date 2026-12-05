@@ -36,3 +36,5 @@ scripts/check.sh full                # как в CI: playmode, затем editmo
 - `full` падает (код 1), если пройдено меньше `MIN_EDITMODE_TESTS` EditMode-тестов (в начале `scripts/check.sh`, сейчас 1400); при намеренном удалении тестов порог меняется в том же PR. В `targeted` порог не применяется. Разово переопределить: `CHECK_MIN_EDITMODE=N scripts/check.sh full`.
 - Редактор с этим проектом должен быть закрыт: иначе код выхода 2 и ничего не запускается. Если после сбоя остался `Temp/UnityLockfile` без процесса Unity, удалите его.
 - Лог и XML лежат вне репозитория: `~/.cache/burmalda-check/` (`<playmode|editmode>.log`, `-results.xml`). Путь Unity берётся из `ProjectSettings/ProjectVersion.txt`, переопределяется `UNITY_PATH`.
+
+Мост WebGL дополнительно проверяется в CI командой `node --test scripts/test-yandex-bridge.cjs`; тесты используют контролируемый SDK и не заменяют запуск браузера.

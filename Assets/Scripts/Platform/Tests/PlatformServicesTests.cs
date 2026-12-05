@@ -112,6 +112,38 @@ namespace Burmalda.Platform.Tests
         }
 
         [Test]
+        public void InitializedCallbackCanSignalReadyBeforeQueuedGameplayStarts()
+        {
+            _s.Initialized += () => _s.SignalReady();
+            _s.Initialize();
+            _s.GameplayStart();
+
+            _s.OnSdkInitialized("ru");
+
+            CollectionAssert.AreEqual(new[] { "init", "ready", "start" }, _bridge.Calls);
+        }
+
+        [Test]
+        public void GameplayRequestedInInitializedCallback_StartsOnlyOnce()
+        {
+            _s.Initialized += () => { _s.SignalReady(); _s.GameplayStart(); };
+            _s.Initialize();
+            _s.OnSdkInitialized("ru");
+            CollectionAssert.AreEqual(new[] { "init", "ready", "start" }, _bridge.Calls);
+        }
+
+        [Test]
+        public void GameplayWaitsForReadyEvenWhenSdkAlreadyInitialized()
+        {
+            _s.Initialize();
+            _s.OnSdkInitialized("ru");
+            _s.GameplayStart();
+            CollectionAssert.AreEqual(new[] { "init" }, _bridge.Calls);
+            _s.SignalReady();
+            CollectionAssert.AreEqual(new[] { "init", "ready", "start" }, _bridge.Calls);
+        }
+
+        [Test]
         public void StartThenStopBeforeInit_SendsNothing()
         {
             _s.Initialize();

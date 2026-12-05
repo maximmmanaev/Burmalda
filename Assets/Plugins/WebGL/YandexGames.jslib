@@ -11,7 +11,9 @@ mergeInto(LibraryManager.library, {
       try { Module.SendMessage(receiver, method, arg || ''); }
       catch (e) { console.error('[YandexGames] SendMessage ' + method + ' failed', e); }
     };
-    // Обещание SDK и игрока общие: сохранения ждут их, а не вызывают init второй раз (getPlayer: 20 запросов за 5 минут).
+    var resolveSdk, rejectSdk;
+    window.__yandexSdkPromise = new Promise(function (resolve, reject) { resolveSdk = resolve; rejectSdk = reject; });
+    // Both the platform and persistence await this promise, including while sdk.js is loading.
     window.__ygPlayer = function () {
       if (!window.__yandexPlayerPromise) {
         var sdkPromise = window.__yandexSdkPromise;
@@ -22,28 +24,26 @@ mergeInto(LibraryManager.library, {
       return window.__yandexPlayerPromise;
     };
     var start = function () {
-      window.__yandexSdkPromise = YaGames.init();
-      window.__yandexSdkPromise.then(function (ysdk) {
+      Promise.resolve().then(function () { return YaGames.init(); }).then(resolveSdk, rejectSdk);
+    };
+    window.__yandexSdkPromise.then(function (ysdk) {
         window.__yandexSdk = ysdk;
         ysdk.on('game_api_pause', function () { send('OnPause'); });
         ysdk.on('game_api_resume', function () { send('OnResume'); });
         var lang = '';
         try { lang = ysdk.environment.i18n.lang || ''; } catch (e) { console.warn('[YandexGames] язык недоступен', e); }
         send('OnSdkInitialized', lang);
-      }).catch(function (e) {
-        console.error('[YandexGames] init failed', e);
-        send('OnSdkFailed', String(e));
-      });
-    };
+    }).catch(function (e) {
+      console.error('[YandexGames] init failed', e);
+      send('OnSdkFailed', String(e));
+    });
     if (typeof YaGames !== 'undefined') { start(); return; }
     var script = document.createElement('script');
     script.src = '/sdk.js'; // относительный путь — для архива, загружаемого через Консоль разработчика
     script.async = true;
     script.onload = start;
     script.onerror = function () {
-      window.__yandexSdkPromise = Promise.reject(new Error('sdk.js не загрузился'));
-      window.__yandexSdkPromise.catch(function () {});
-      send('OnSdkFailed', 'sdk.js не загрузился');
+      rejectSdk(new Error('sdk.js не загрузился'));
     };
     document.head.appendChild(script);
   },
@@ -66,17 +66,40 @@ mergeInto(LibraryManager.library, {
   // Облачные сохранения. Ответ уходит в C# на объект receiver (SaveController).
   YG_LoadSave: function (receiverPtr) {
     var receiver = UTF8ToString(receiverPtr);
-    if (!window.__ygPlayer) { Module.SendMessage(receiver, 'OnCloudLoadFailed', 'YG_Init не вызывался'); return; }
+    if (!window.__ygPlayer) {
+      window.__ygCloudReadUnavailable = true;
+      Module.SendMessage(receiver, 'OnCloudLoadFailed', 'YG_Init не вызывался');
+      return;
+    }
+    var finished = false;
+    var timer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      window.__ygCloudReadUnavailable = true;
+      Module.SendMessage(receiver, 'OnCloudLoadFailed', 'Cloud read timed out');
+    }, 10000);
     window.__ygPlayer()
       .then(function (player) { return player.getData(['save']); })
-      .then(function (data) { Module.SendMessage(receiver, 'OnCloudLoaded', (data && data.save) || ''); })
-      .catch(function (e) { Module.SendMessage(receiver, 'OnCloudLoadFailed', String(e)); });
+      .then(function (data) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        Module.SendMessage(receiver, 'OnCloudLoaded', (data && data.save) || '');
+      })
+      .catch(function (e) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        window.__ygCloudReadUnavailable = true;
+        Module.SendMessage(receiver, 'OnCloudLoadFailed', String(e));
+      });
   },
 
   YG_WriteSave: function (receiverPtr, jsonPtr) {
     var receiver = UTF8ToString(receiverPtr);
     var json = UTF8ToString(jsonPtr);
-    if (!window.__ygPlayer) { Module.SendMessage(receiver, 'OnCloudWritten', '0'); return; }
+    // Never overwrite unknown cloud data after a failed read; local storage remains available.
+    if (!window.__ygPlayer || window.__ygCloudReadUnavailable) { Module.SendMessage(receiver, 'OnCloudWritten', '0'); return; }
     window.__ygPlayer()
       .then(function (player) { return player.setData({ save: json }, true); })
       .then(function () { Module.SendMessage(receiver, 'OnCloudWritten', '1'); })

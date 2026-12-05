@@ -24,6 +24,9 @@ jobs:
         with:
           lfs: true
 
+      - name: Test Yandex SDK bridge
+        run: node --test scripts/test-yandex-bridge.cjs
+
       - name: Check for Unity project
         id: check-unity-project
         run: |
