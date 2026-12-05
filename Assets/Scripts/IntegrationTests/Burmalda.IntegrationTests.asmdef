@@ -12,6 +12,7 @@
         "Burmalda.Progression",
         "Burmalda.RunLifecycle",
         "Burmalda.Bootstrap",
+        "Burmalda.Platform",
         "Burmalda.Generation",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

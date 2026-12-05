@@ -4,6 +4,7 @@
     "references": [
         "Burmalda.Movement",
         "Burmalda.RunLifecycle",
+        "Burmalda.Camp",
         "Burmalda.Bootstrap"
     ],
     "includePlatforms": [],
