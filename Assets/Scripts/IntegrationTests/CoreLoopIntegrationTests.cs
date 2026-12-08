@@ -12,6 +12,7 @@ using Burmalda.Movement;
 using Burmalda.Sanctuary;
 using Burmalda.RunLifecycle;
 using Burmalda.Generation;
+using Burmalda.Platform;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -258,6 +259,63 @@ namespace Burmalda.IntegrationTests
 
             Assert.IsTrue(advanced, "Плита-Алтарь сама по себе не препятствие — ход должен засчитаться.");
             Assert.IsTrue(reached);
+        }
+
+        [Test]
+        public void Evacuation_StopsPlatformGameplay()
+        {
+            SetUp();
+            var platformObject = new GameObject("PlatformIntegration");
+            try
+            {
+                var host = platformObject.AddComponent<PlatformHost>();
+                InvokePrivate(host, "Awake");
+                var recording = new RecordingPlatform();
+                typeof(PlatformHost).GetField("_marks", BindingFlags.NonPublic | BindingFlags.Instance)
+                    .SetValue(host, new GameplayMarks(recording));
+                InvokePrivate(host, "Update");
+                var altar = new GridCoordinate(1, 2);
+                _input.Grid.GetOrCreateTile(altar).MarkAltar();
+                Assert.IsTrue(_input.Trail.TryAdvanceTo(altar));
+
+                Assert.IsTrue(_bootstrap.Camp.Evacuation.Evacuate());
+
+                CollectionAssert.AreEqual(new[] { "start", "stop" }, recording.Calls);
+
+                InvokePrivate(_bootstrap.Currency, "OnEnable");
+                InvokePrivate(_bootstrap.Altar, "OnEnable");
+                InvokePrivate(_bootstrap.Camp, "OnEnable");
+                try
+                {
+                    _input.Restart();
+                    InvokePrivate(host, "Update");
+                    _input.Grid.GetOrCreateTile(altar).MarkAltar();
+                    Assert.IsTrue(_input.Trail.TryAdvanceTo(altar));
+                    Assert.IsTrue(_bootstrap.Camp.Evacuation.Evacuate());
+                    CollectionAssert.AreEqual(new[] { "start", "stop", "start", "stop" }, recording.Calls);
+                }
+                finally
+                {
+                    InvokePrivate(_bootstrap.Camp, "OnDisable");
+                    InvokePrivate(_bootstrap.Altar, "OnDisable");
+                    InvokePrivate(_bootstrap.Currency, "OnDisable");
+                }
+            }
+            finally { Object.DestroyImmediate(platformObject); }
+        }
+
+        private sealed class RecordingPlatform : IPlatformServices
+        {
+            public readonly List<string> Calls = new List<string>();
+            public bool IsInitialized => true;
+            public string Language => null;
+            public event System.Action Initialized { add { } remove { } }
+            public event System.Action Paused { add { } remove { } }
+            public event System.Action Resumed { add { } remove { } }
+            public void Initialize() { }
+            public void SignalReady() { }
+            public void GameplayStart() => Calls.Add("start");
+            public void GameplayStop() => Calls.Add("stop");
         }
 
         [Test]
