@@ -53,6 +53,16 @@ namespace Burmalda.DebugVisuals
         public const float HudButtonHeight = 72f;
         public const float HudTopOffset = Margin;
 
+        // Keep the centre control within the middle quarter of a narrow viewport.
+        public static float HudWidth(float screenWidth) =>
+            UnityEngine.Mathf.Min(HudButtonWidth, screenWidth * 0.25f);
+        public static float RestartWidth(float screenWidth)
+        {
+            const float gap = 8f;
+            var available = (screenWidth - HudWidth(screenWidth)) * 0.5f - Margin - gap;
+            return UnityEngine.Mathf.Clamp(available, 0f, RestartButtonWidth);
+        }
+
         // ---------- Нижний левый угол: GEN ----------
         public const float GenButtonSize = 72f;
         public const float GenBottomOffset = Margin;
