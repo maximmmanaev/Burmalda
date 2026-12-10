@@ -4,6 +4,7 @@ using Burmalda.Camp;
 using Burmalda.Sanctuary;
 using Burmalda.Bootstrap;
 using Burmalda.Currencies;
+using Burmalda.Movement;
 using UnityEngine;
 
 namespace Burmalda.Persistence
@@ -25,6 +26,16 @@ namespace Burmalda.Persistence
         [SerializeField] private AltarController _altar;
         [SerializeField] private SanctuaryController _sanctuary;
         [SerializeField] private CampController _campController;
+
+        public static bool IsInitialized { get; private set; }
+        public static event Action Initialized;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void BeginInitialization()
+        {
+            IsInitialized = false;
+            GameplayGate.SetLoading(true);
+        }
 
         private SaveCoordinator _coordinator;
         private bool _subscribed;
@@ -59,7 +70,14 @@ namespace Burmalda.Persistence
                 () => ProgressSnapshot.Capture(_currency.Coins, _altar.Collection, _altar.Pool, _sanctuary.DepthRecord, _campController.Camp),
                 data => ProgressSnapshot.Apply(data, _currency.Coins, _altar.Collection, _altar.Pool, _sanctuary.DepthRecord, _campController.Camp),
                 () => DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            _coordinator.Load(Subscribe);
+            _coordinator.Load(() =>
+            {
+                Subscribe();
+                IsInitialized = true;
+                GameplayGate.SetLoading(false);
+                Debug.Log("[Save] Progress restored");
+                Initialized?.Invoke();
+            });
         }
 
         // Подписка — после загрузки: Apply сам дёргает события, и это не повод писать обратно то же самое.

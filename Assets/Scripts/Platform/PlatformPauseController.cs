@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Burmalda.Movement;
 
 namespace Burmalda.Platform
 {
@@ -12,7 +13,7 @@ namespace Burmalda.Platform
         private readonly IPlatformServices _platform;
         private readonly Action<bool> _apply;
         private bool _paused;
-        private float _savedTimeScale = 1f;
+        public bool IsPaused => _paused;
 
         public PlatformPauseController(IPlatformServices platform, Action<bool> apply = null)
         {
@@ -44,15 +45,7 @@ namespace Burmalda.Platform
 
         private void ApplyToUnity(bool paused)
         {
-            if (paused)
-            {
-                _savedTimeScale = Time.timeScale;
-                Time.timeScale = 0f;
-            }
-            else
-            {
-                Time.timeScale = _savedTimeScale;
-            }
+            GameplayGate.SetPlatformPaused(paused);
             AudioListener.pause = paused;
         }
     }

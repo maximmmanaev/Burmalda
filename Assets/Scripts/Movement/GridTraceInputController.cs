@@ -5,6 +5,31 @@ using UnityEngine.InputSystem;
 
 namespace Burmalda.Movement
 {
+    /// <summary>Общая блокировка симуляции на время восстановления и паузы платформы.</summary>
+    public static class GameplayGate
+    {
+        private static bool _loading;
+        private static bool _platformPaused;
+        private static float _previousTimeScale = 1f;
+        public static bool IsBlocked => _loading || _platformPaused;
+
+        public static void SetLoading(bool value) => SetBlocked(ref _loading, value);
+        public static void SetPlatformPaused(bool value) => SetBlocked(ref _platformPaused, value);
+
+        private static void SetBlocked(ref bool reason, bool value)
+        {
+            if (reason == value) return;
+            bool wasBlocked = IsBlocked;
+            reason = value;
+            if (!wasBlocked && IsBlocked)
+            {
+                _previousTimeScale = Time.timeScale;
+                Time.timeScale = 0f;
+            }
+            else if (wasBlocked && !IsBlocked) Time.timeScale = _previousTimeScale;
+        }
+    }
+
     /// <summary>
     /// Приём ввода (PRD 4.1, переработка §4.1 v8, issue #157 — перенос
     /// схемы A из спайка): удержание пальца на соседней ВАЛИДНОЙ плите —
@@ -259,6 +284,7 @@ namespace Burmalda.Movement
         /// </summary>
         public void Restart()
         {
+            if (GameplayGate.IsBlocked) return;
             InitializeRun();
         }
 
@@ -313,7 +339,7 @@ namespace Burmalda.Movement
         /// </summary>
         private void ProcessInputFrame(bool pressedNow, bool pressStartedThisFrame, bool releasedThisFrame, Vector2 screenPosition)
         {
-            if (!IsAlive) return;
+            if (!IsAlive || GameplayGate.IsBlocked) return;
 
             // IsPressed/PressStarted — ДО проверки лока ниже: камера должна
             // видеть реальное состояние пальца на экране (issue #157,

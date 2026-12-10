@@ -13,6 +13,7 @@
         "Burmalda.RunLifecycle",
         "Burmalda.Bootstrap",
         "Burmalda.Platform",
+        "Burmalda.Persistence",
         "Burmalda.Generation",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

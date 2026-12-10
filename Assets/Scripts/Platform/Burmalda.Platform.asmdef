@@ -5,7 +5,8 @@
         "Burmalda.Movement",
         "Burmalda.RunLifecycle",
         "Burmalda.Camp",
-        "Burmalda.Bootstrap"
+        "Burmalda.Bootstrap",
+        "Burmalda.Persistence"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
