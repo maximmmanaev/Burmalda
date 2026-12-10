@@ -13,6 +13,7 @@ using Burmalda.Sanctuary;
 using Burmalda.RunLifecycle;
 using Burmalda.Generation;
 using Burmalda.Platform;
+using Burmalda.Persistence;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -262,17 +263,83 @@ namespace Burmalda.IntegrationTests
         }
 
         [Test]
-        public void Evacuation_StopsPlatformGameplay()
+        public void SdkInitialization_DoesNotSignalReadyBeforeProgressIsLoaded()
         {
-            SetUp();
-            var platformObject = new GameObject("PlatformIntegration");
+            var platformObject = new GameObject("PlatformReadinessIntegration");
             try
             {
                 var host = platformObject.AddComponent<PlatformHost>();
                 InvokePrivate(host, "Awake");
                 var recording = new RecordingPlatform();
+                typeof(PlatformHost).GetProperty("Services").GetSetMethod(true).Invoke(null, new object[] { recording });
+
+                InvokePrivate(host, "OnInitialized");
+
+                CollectionAssert.IsEmpty(recording.Calls);
+            }
+            finally { Object.DestroyImmediate(platformObject); }
+        }
+
+        [Test]
+        public void LoadingAndPlatformPause_BlockRestartUntilBothAreReleased()
+        {
+            SetUp();
+            var originalGrid = _input.Grid;
+            var originalScale = Time.timeScale;
+            try
+            {
+                GameplayGate.SetLoading(true);
+                GameplayGate.SetPlatformPaused(true);
+                var startTile = _input.Grid.GetOrCreateTile(_input.Trail.CurrentPosition);
+                startTile.MarkAltar();
+                Assert.IsFalse(_bootstrap.Camp.Evacuation.CanEvacuate);
+                Assert.IsFalse(_bootstrap.Camp.Evacuation.Evacuate());
+                _input.Restart();
+                Assert.AreSame(originalGrid, _input.Grid);
+                Assert.AreEqual(0f, Time.timeScale);
+                GameplayGate.SetLoading(false);
+                Assert.IsTrue(GameplayGate.IsBlocked);
+                Assert.AreEqual(0f, Time.timeScale);
+                _input.Restart();
+                Assert.AreSame(originalGrid, _input.Grid);
+                GameplayGate.SetPlatformPaused(false);
+                _input.Restart();
+                Assert.AreNotSame(originalGrid, _input.Grid);
+                Assert.AreEqual(originalScale, Time.timeScale);
+            }
+            finally
+            {
+                GameplayGate.SetLoading(false);
+                GameplayGate.SetPlatformPaused(false);
+                Time.timeScale = originalScale;
+            }
+        }
+
+        [Test]
+        public void Evacuation_StopsPlatformGameplay()
+        {
+            SetUp();
+            var platformObject = new GameObject("PlatformIntegration");
+            var loadedProperty = typeof(SaveController).GetProperty("IsInitialized");
+            var previousLoaded = SaveController.IsInitialized;
+            try
+            {
+                var host = platformObject.AddComponent<PlatformHost>();
+                InvokePrivate(host, "Awake");
+                var recording = new RecordingPlatform();
+                typeof(PlatformHost).GetProperty("Services").GetSetMethod(true).Invoke(null, new object[] { recording });
                 typeof(PlatformHost).GetField("_marks", BindingFlags.NonPublic | BindingFlags.Instance)
                     .SetValue(host, new GameplayMarks(recording));
+                loadedProperty.GetSetMethod(true).Invoke(null, new object[] { false });
+                InvokePrivate(host, "Update");
+                CollectionAssert.IsEmpty(recording.Calls);
+                var pause = typeof(PlatformHost).GetField("_pause", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(host);
+                InvokePrivate(pause, "OnPaused");
+                loadedProperty.GetSetMethod(true).Invoke(null, new object[] { true });
+                InvokePrivate(host, "Update");
+                CollectionAssert.IsEmpty(recording.Calls);
+                InvokePrivate(pause, "OnResumed");
+                InvokePrivate(host, "Update");
                 InvokePrivate(host, "Update");
                 var altar = new GridCoordinate(1, 2);
                 _input.Grid.GetOrCreateTile(altar).MarkAltar();
@@ -280,7 +347,7 @@ namespace Burmalda.IntegrationTests
 
                 Assert.IsTrue(_bootstrap.Camp.Evacuation.Evacuate());
 
-                CollectionAssert.AreEqual(new[] { "start", "stop" }, recording.Calls);
+                CollectionAssert.AreEqual(new[] { "ready", "start", "stop" }, recording.Calls);
 
                 InvokePrivate(_bootstrap.Currency, "OnEnable");
                 InvokePrivate(_bootstrap.Altar, "OnEnable");
@@ -292,7 +359,7 @@ namespace Burmalda.IntegrationTests
                     _input.Grid.GetOrCreateTile(altar).MarkAltar();
                     Assert.IsTrue(_input.Trail.TryAdvanceTo(altar));
                     Assert.IsTrue(_bootstrap.Camp.Evacuation.Evacuate());
-                    CollectionAssert.AreEqual(new[] { "start", "stop", "start", "stop" }, recording.Calls);
+                    CollectionAssert.AreEqual(new[] { "ready", "start", "stop", "start", "stop" }, recording.Calls);
                 }
                 finally
                 {
@@ -301,7 +368,11 @@ namespace Burmalda.IntegrationTests
                     InvokePrivate(_bootstrap.Currency, "OnDisable");
                 }
             }
-            finally { Object.DestroyImmediate(platformObject); }
+            finally
+            {
+                loadedProperty.GetSetMethod(true).Invoke(null, new object[] { previousLoaded });
+                Object.DestroyImmediate(platformObject);
+            }
         }
 
         private sealed class RecordingPlatform : IPlatformServices
@@ -313,7 +384,7 @@ namespace Burmalda.IntegrationTests
             public event System.Action Paused { add { } remove { } }
             public event System.Action Resumed { add { } remove { } }
             public void Initialize() { }
-            public void SignalReady() { }
+            public void SignalReady() => Calls.Add("ready");
             public void GameplayStart() => Calls.Add("start");
             public void GameplayStop() => Calls.Add("stop");
         }

@@ -2,13 +2,14 @@ using Burmalda.Bootstrap;
 using Burmalda.Movement;
 using Burmalda.RunLifecycle;
 using Burmalda.Camp;
+using Burmalda.Persistence;
 using UnityEngine;
 
 namespace Burmalda.Platform
 {
     /// <summary>
     /// Точка входа платформенного слоя: создаётся из кода (сцену не правим), поднимает сервисы, подписывает паузу,
-    /// после готовности SDK шлёт «ready», размечает геймплей по забегу и принимает вызовы из JS (SendMessage).
+    /// после восстановления прогресса шлёт «ready», размечает геймплей по забегу и принимает вызовы из JS (SendMessage).
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlatformHost : MonoBehaviour
@@ -23,6 +24,7 @@ namespace Burmalda.Platform
         private GridTraceInputController _input;
         private RunController _run;
         private EvacuationSystem _evacuation;
+        private bool _ready;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -54,7 +56,6 @@ namespace Burmalda.Platform
         private void OnInitialized()
         {
             Debug.Log($"[Platform] SDK готов, язык: {Services.Language ?? "не определён"}");
-            Services.SignalReady();
         }
 
         private void Update()
@@ -65,9 +66,14 @@ namespace Burmalda.Platform
                 if (bootstrap == null || bootstrap.Input == null || bootstrap.Run == null) return;
                 _input = bootstrap.Input;
                 _run = bootstrap.Run;
-                _input.RunStarted += _marks.RunStarted;
+                _input.RunStarted += OnRunStarted;
                 _run.RunDied += OnRunDied;
-                // первый RunStarted случился раньше подписки
+            }
+
+            if (!_ready && SaveController.IsInitialized && !_pause.IsPaused)
+            {
+                _ready = true;
+                Services.SignalReady();
                 _marks.RunStarted();
             }
 
@@ -80,12 +86,17 @@ namespace Burmalda.Platform
 
         private void Disconnect()
         {
-            if (_input != null) _input.RunStarted -= _marks.RunStarted;
+            if (_input != null) _input.RunStarted -= OnRunStarted;
             if (_run != null) _run.RunDied -= OnRunDied;
             if (_evacuation != null) _evacuation.Returned -= OnEvacuated;
             _evacuation = null;
             _input = null;
             _run = null;
+        }
+
+        private void OnRunStarted()
+        {
+            if (_ready) _marks.RunStarted();
         }
 
         private void OnRunDied(string reason) => _marks.RunEnded();

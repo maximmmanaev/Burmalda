@@ -287,6 +287,28 @@ namespace Burmalda.Persistence.Tests
             Assert.AreEqual(9, _applied.coinsBalance);
         }
 
+        private sealed class RepeatedReadStorage : ISaveStorage
+        {
+            public void Read(System.Action<string> callback)
+            {
+                var data = SaveFormat.Serialize(new SaveData { coinsBalance = 9 }, 1);
+                callback(data);
+                callback(data);
+            }
+            public void Write(string text, System.Action<bool> callback) => callback(true);
+        }
+
+        [Test]
+        public void Load_RepeatedCallback_AppliesAndCompletesOnlyOnce()
+        {
+            var completions = 0;
+            var coordinator = new SaveCoordinator(new RepeatedReadStorage(), () => _state,
+                d => _state.coinsBalance += d.coinsBalance, () => _clock);
+            coordinator.Load(() => completions++);
+            Assert.AreEqual(9, _state.coinsBalance);
+            Assert.AreEqual(1, completions);
+        }
+
         [Test]
         public void Load_NothingStored_LoadedWithoutApply()
         {

@@ -19,6 +19,7 @@ namespace Burmalda.Persistence
         private readonly Action<SaveData> _apply;
         private readonly Func<long> _unixNow;
 
+        private bool _loadStarted;
         private bool _dirty;
         private bool _inFlight;
         private int _writeId;
@@ -39,8 +40,11 @@ namespace Burmalda.Persistence
 
         public void Load(Action onLoaded = null)
         {
+            if (_loadStarted) return;
+            _loadStarted = true;
             _storage.Read(text =>
             {
+                if (IsLoaded) return;
                 var result = SaveFormat.Deserialize(text);
                 LoadStatus = result.Status;
                 if (result.Status == SaveReadStatus.Ok) _apply(result.Data);

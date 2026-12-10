@@ -65,7 +65,7 @@ namespace Burmalda.Camp
 
         /// <summary>Игрок стоит на Алтаре и ещё не эвакуировался — «Вернуться в Лагерь» доступно.</summary>
         public bool CanEvacuate =>
-            !HasEvacuated && _grid.TryGetTile(_trail.CurrentPosition, out var tile) && tile.IsAltar;
+            !GameplayGate.IsBlocked && !HasEvacuated && _grid.TryGetTile(_trail.CurrentPosition, out var tile) && tile.IsAltar;
 
         /// <summary>Поднимается при успешной эвакуации, после начисления Монет.</summary>
         public event Action<ReturnConversionResult> Returned;
