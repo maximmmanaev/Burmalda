@@ -123,7 +123,9 @@ namespace Burmalda.DebugVisuals
         private const float MaxBombDelayReductionPerTier = 2f;
         private const int RowCount = 21; // 6 долей генератора + 2 окна тиров + 2 параметра раскрытия + 1 параметр обвала (вибро распада убрана, issue #264) + 1 readout счётчика встреч + 1 множитель доп. плотности + 6 таймингов ловушек (2 скорости волн + задержка камня + 3 параметра кривой Бомбы — скорость волны Лавы убрана вместе с LavaWaveTrapSystem, переработка логики ловушек) + 1 readout счётчика отклонённых конфликтов стража ролей (хотфикс «страж ролей плиты роняет забег вместо диагностики», см. BuildPanel) + 1 скорость MovingWallTrap (Давилка/Стена слева/Стена справа, TR-05/06/07, BURMALDA Trap System Spec v0.1)
 
+#if !BURMALDA_CRAZYGAMES_BASIC
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Bootstrap()
         {
             var host = new GameObject(nameof(TrapDensityDebugPanel));

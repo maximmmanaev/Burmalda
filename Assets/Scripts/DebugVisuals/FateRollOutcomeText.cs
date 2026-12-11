@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using Burmalda.FateRoll;
 using UnityEngine;
 
@@ -19,9 +20,9 @@ namespace Burmalda.DebugVisuals
             var dice = $"{result.Die1}+{result.Die2}" + (result.Modifier != 0 ? $"{result.Modifier:+#;-#}" : "") + $" = {result.Sum}";
             return result.Outcome switch
             {
-                FateOutcome.InPlace => $"Бросок {result.RollIndex}: {dice} — на месте, поход продолжается",
-                FateOutcome.ToAltar => $"Бросок {result.RollIndex}: {dice} — к последнему Алтарю",
-                FateOutcome.Death => $"Бросок {result.RollIndex}: {dice} — смерть",
+                FateOutcome.InPlace => (GameText.English ? $"Roll {result.RollIndex}: {dice} — stay here and continue" : $"Бросок {result.RollIndex}: {dice} — на месте, поход продолжается"),
+                FateOutcome.ToAltar => (GameText.English ? $"Roll {result.RollIndex}: {dice} — return to the last altar" : $"Бросок {result.RollIndex}: {dice} — к последнему Алтарю"),
+                FateOutcome.Death => (GameText.English ? $"Roll {result.RollIndex}: {dice} — death" : $"Бросок {result.RollIndex}: {dice} — смерть"),
                 _ => result.Outcome.ToString()
             };
         }

@@ -5,7 +5,9 @@ namespace Burmalda.Platform
     {
         public static IPlatformServices Create()
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if BURMALDA_CRAZYGAMES_BASIC && UNITY_WEBGL && !UNITY_EDITOR
+            return Select(true, crazyGamesBasic: true);
+#elif UNITY_WEBGL && !UNITY_EDITOR
             return Select(true);
 #else
             return Select(false);
@@ -13,9 +15,9 @@ namespace Burmalda.Platform
         }
 
         /// <summary>Сам выбор вынесен отдельно, чтобы его можно было проверить в EditMode.</summary>
-        public static IPlatformServices Select(bool isWebGlPlayer)
+        public static IPlatformServices Select(bool isWebGlPlayer, bool crazyGamesBasic = false)
         {
-            if (isWebGlPlayer) return new YandexPlatformServices(new YandexJsBridge());
+            if (isWebGlPlayer && !crazyGamesBasic) return new YandexPlatformServices(new YandexJsBridge());
             return new NullPlatformServices();
         }
     }

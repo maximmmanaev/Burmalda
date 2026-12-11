@@ -87,7 +87,7 @@ namespace Burmalda.RunLifecycle
         /// Пол Святилища обрушился под игроком (PRD v10 §14.2): обычная опасность —
         /// Бросок Судьбы, если он ещё доступен, иначе смерть.
         /// </summary>
-        public void ReportSanctuaryCollapse() => ResolveHazard("Пол Святилища обрушился");
+        public void ReportSanctuaryCollapse() => ResolveHazard(GameText.Choose("The sanctuary floor collapsed", "Пол Святилища обрушился"));
 
         /// <summary>
         /// Падающий камень (issue #217, задача «падающий камень: новая
@@ -111,7 +111,7 @@ namespace Burmalda.RunLifecycle
         public void ReportFallingRockCrush()
         {
             if (TryAbsorb(ThreatType.Blunt)) return;
-            ResolveHazard("Раздавлен камнем");
+            ResolveHazard(GameText.Choose("Crushed by a rock", "Раздавлен камнем"));
         }
 
         private void OnPositionChanged(GridCoordinate coordinate)
@@ -146,7 +146,7 @@ namespace Burmalda.RunLifecycle
         public void ReportThreatHit(ThreatType threat)
         {
             if (TryAbsorb(threat)) return;
-            ResolveHazard($"Попадание: {threat}");
+            ResolveHazard((GameText.English ? $"Hit by {threat}" : $"Попадание: {threat}"));
         }
 
         private static string DescribeLethalTrap(LethalTrapType trapType) => trapType switch
@@ -154,18 +154,18 @@ namespace Burmalda.RunLifecycle
             // issue #262: LethalTrapType.LavaWave (отдельный идентификатор
             // волны Лавы) слит с этим значением — Movement.LavaWaveTrapSystem
             // теперь тоже ставит Lava, отдельная ветка здесь больше не нужна.
-            LethalTrapType.Lava => "Сгорел в лаве",
-            LethalTrapType.ArrowWave => "Пронзён стрелой",
-            LethalTrapType.BombBlast => "Подорвался на бомбе",
-            LethalTrapType.BladeTact => "Разрублен лезвием",
-            _ => "Сработала ловушка"
+            LethalTrapType.Lava => GameText.Choose("Burned in lava", "Сгорел в лаве"),
+            LethalTrapType.ArrowWave => GameText.Choose("Hit by an arrow", "Пронзён стрелой"),
+            LethalTrapType.BombBlast => GameText.Choose("Caught in a blast", "Подорвался на бомбе"),
+            LethalTrapType.BladeTact => GameText.Choose("Struck by a blade", "Разрублен лезвием"),
+            _ => GameText.Choose("A trap was triggered", "Сработала ловушка")
         };
 
         private void OnTileDestroyed(GridCoordinate coordinate)
         {
             // legacy/burmolda_demo.html, updateDecay(): проверяется только ПОСЛЕДНЯЯ (текущая) плита трейла.
             if (coordinate == _trail.CurrentPosition)
-                ResolveHazard("Плита под ногами обрушилась");
+                ResolveHazard(GameText.Choose("The tile beneath you collapsed", "Плита под ногами обрушилась"));
         }
 
         /// <summary>

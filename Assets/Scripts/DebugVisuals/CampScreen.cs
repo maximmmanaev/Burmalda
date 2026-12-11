@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -62,7 +63,7 @@ namespace Burmalda.DebugVisuals
 
         private void Refresh()
         {
-            _coins.text = "Монеты: " + CoinsOf();
+            _coins.text = GameText.Choose("Coins: ", "Монеты: ") + CoinsOf();
             foreach (var column in _columns.Values)
             {
                 var state = CampPedestals.For(Camp.Progress, column.Kind);
@@ -138,11 +139,11 @@ namespace Burmalda.DebugVisuals
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             _panel.AddComponent<Image>().color = new Color(0.06f, 0.055f, 0.05f, 0.98f);
 
-            Label(_panel.transform, "Лагерь", 60, new Vector2(0f, 800f), 900f, 90f, Color.white);
+            Label(_panel.transform, GameText.Choose("Camp", "Лагерь"), 60, new Vector2(0f, 800f), 900f, 90f, Color.white);
             _coins = Label(_panel.transform, "", 46, new Vector2(0f, 690f), 900f, 70f, new Color(1f, 0.84f, 0f));
             BuildColumn(CollectibleKind.Idol, -250f);
             BuildColumn(CollectibleKind.Totem, 250f);
-            var start = Button(_panel.transform, "Новая экспедиция", new Vector2(0f, -760f), new Vector2(620f, 130f), StartRun);
+            var start = Button(_panel.transform, GameText.Choose("New expedition", "Новая экспедиция"), new Vector2(0f, -760f), new Vector2(620f, 130f), StartRun);
             start.GetComponent<Image>().color = new Color(0.2f, 0.35f, 0.2f, 1f);
             _panel.SetActive(false);
         }

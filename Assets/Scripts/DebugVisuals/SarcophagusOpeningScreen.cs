@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using System.Linq;
 using System.Collections.Generic;
 using Burmalda.Artifacts;
@@ -136,7 +137,7 @@ namespace Burmalda.DebugVisuals
         private bool _wasReturned;
 
         // Одна строка конвертации: «Мана 3200 → 118 Монет» (PRD v10 §26.1). Нет возврата в этой сессии (неоткрытые с прошлой) — «Дома!».
-        private string ReturnLine() => _returnedMana > 0 ? $"Мана {_returnedMana} → {_returnedCoins} Монет" : (_returnedCoins > 0 ? $"+{_returnedCoins} Монет" : "Дома!");
+        private string ReturnLine() => _returnedMana > 0 ? (GameText.English ? $"{_returnedMana} mana → {_returnedCoins} coins" : $"Мана {_returnedMana} → {_returnedCoins} Монет") : (_returnedCoins > 0 ? (GameText.English ? $"+{_returnedCoins} coins" : $"+{_returnedCoins} Монет") : GameText.Choose("Home!", "Дома!"));
 
         private void Refresh()
         {
@@ -150,14 +151,14 @@ namespace Burmalda.DebugVisuals
             {
                 case SarcophagusOpeningPhase.Closed:
                     _title.text = ReturnLine();
-                    _body.text = $"Саркофагов: {_flow.Remaining}";
+                    _body.text = (GameText.English ? $"Sarcophagi: {_flow.Remaining}" : $"Саркофагов: {_flow.Remaining}");
                     _stageImage.texture = CampArtPainter.SarcophagusTexture(new Color(0.5f, 0.45f, 0.4f, 0f));
-                    _buttonLabel.text = "Открыть";
+                    _buttonLabel.text = GameText.Choose("Open", "Открыть");
                     break;
 
                 case SarcophagusOpeningPhase.ChoosingPart:
                     RevealCommon();
-                    _title.text = "Чья часть?";
+                    _title.text = GameText.Choose("Choose a fragment", "Чья часть?");
                     _body.text = "";
                     _stage.gameObject.SetActive(false);
                     ShowChoices(_campController.Camp.PendingPartChoice);
@@ -166,7 +167,7 @@ namespace Burmalda.DebugVisuals
 
                 case SarcophagusOpeningPhase.Opened:
                     RevealOpened();
-                    _buttonLabel.text = _flow.Remaining > 0 ? "Дальше" : "Готово";
+                    _buttonLabel.text = _flow.Remaining > 0 ? GameText.Choose("Continue", "Дальше") : GameText.Choose("Done", "Готово");
                     break;
 
                 default: // Finished
@@ -174,7 +175,7 @@ namespace Burmalda.DebugVisuals
                     _body.text = "";
                     _stage.gameObject.SetActive(false);
                     ShowGoal();
-                    _buttonLabel.text = HasAssembled() ? "Лагерь" : "Новая экспедиция";
+                    _buttonLabel.text = HasAssembled() ? GameText.Choose("Camp", "Лагерь") : GameText.Choose("New expedition", "Новая экспедиция");
                     break;
             }
 
@@ -195,22 +196,22 @@ namespace Burmalda.DebugVisuals
             var loot = _flow.LastContents.Loot;
             if (_flow.ChosenPart == null) RevealCommon(); // после выбора части свечение уже сыграно
             var color = CampArtPainter.RarityGlow(loot.Rarity);
-            _title.text = "Саркофаг";
+            _title.text = GameText.Choose("Sarcophagus", "Саркофаг");
             _title.color = color;
             switch (loot.Kind)
             {
                 case SarcophagusLootKind.Relic:
                     _stageImage.texture = RelicIconPainter.IconFor(loot.Relic);
-                    _body.text = $"+{loot.Coins} Монет\nНовая Реликвия: {loot.Relic.Name}";
+                    _body.text = (GameText.English ? $"+{loot.Coins} coins\nNew relic: {loot.Relic.Name}" : $"+{loot.Coins} Монет\nНовая Реликвия: {loot.Relic.Name}");
                     break;
                 case SarcophagusLootKind.Part:
                     var item = loot.Part ?? _flow.ChosenPart;
                     var lit = Progress.PartsOf(item.Id);
                     _stageImage.texture = CampArtPainter.SilhouetteTexture(item.Kind, lit, item.PartsRequired, item.Rarity, 0f);
-                    _body.text = $"+{loot.Coins} Монет\n{item.Name}: {lit}/{item.PartsRequired}";
+                    _body.text = (GameText.English ? $"+{loot.Coins} coins\n{item.Name}: {lit}/{item.PartsRequired}" : $"+{loot.Coins} Монет\n{item.Name}: {lit}/{item.PartsRequired}");
                     break;
                 default:
-                    _body.text = $"+{loot.Coins} Монет";
+                    _body.text = (GameText.English ? $"+{loot.Coins} coins" : $"+{loot.Coins} Монет");
                     break;
             }
 
@@ -263,7 +264,7 @@ namespace Burmalda.DebugVisuals
             var item = goal.Value.Item;
             _stage.gameObject.SetActive(true);
             _stageImage.texture = CampArtPainter.SilhouetteTexture(item.Kind, Progress.PartsOf(item.Id), item.PartsRequired, item.Rarity, 0f);
-            _goalLabel.text = $"Ближайшая цель: {item.Name} — ещё {goal.Value.PartsLeft}";
+            _goalLabel.text = (GameText.English ? $"Next: {item.Name} — {goal.Value.PartsLeft} fragments left" : $"Ближайшая цель: {item.Name} — ещё {goal.Value.PartsLeft}");
         }
 
         private void HandleButton()

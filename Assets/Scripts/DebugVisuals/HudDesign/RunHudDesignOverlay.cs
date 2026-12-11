@@ -157,7 +157,7 @@ namespace Burmalda.DebugVisuals.HudDesign
             if (_tierText != null)
             {
                 var depthTier = RunBootstrap.Instance?.DepthTier;
-                _tierText.text = depthTier != null ? $"ЯРУС {depthTier.CurrentTier}" : "ЯРУС —";
+                _tierText.text = depthTier != null ? (GameText.English ? $"TIER {depthTier.CurrentTier}" : $"ЯРУС {depthTier.CurrentTier}") : GameText.Choose("TIER —", "ЯРУС —");
             }
         }
 
@@ -238,7 +238,7 @@ namespace Burmalda.DebugVisuals.HudDesign
             // TierTopOffset, не голый TopMargin (см. её doc-комментарий):
             // единственный элемент этого HUD, соседствующий с колонкой
             // debug-кнопок RESTART/ECO/TO CAMP в том же верхнем правом углу.
-            _tierText = HudUiPrimitives.CreateLabel(parent, "TierLabel", "ЯРУС 0", 20, BurmaldaHudPalette.TextSecondary, bold: true, TextAnchor.MiddleRight);
+            _tierText = HudUiPrimitives.CreateLabel(parent, "TierLabel", GameText.Choose("TIER 0", "ЯРУС 0"), 20, BurmaldaHudPalette.TextSecondary, bold: true, TextAnchor.MiddleRight);
             AnchorTopRight((RectTransform)_tierText.transform, new Vector2(-24f, -TierTopOffset), new Vector2(160f, 32f));
 
             // Всё остальное (слоты билда, вес) — притушается при примеривании.
@@ -288,7 +288,7 @@ namespace Burmalda.DebugVisuals.HudDesign
         // issue: "в Relic.cs нет поля веса — плейсхолдер, число не выдумывать".
         private void BuildWeightPlaceholder(Transform parent, Vector2 topLeftOffset)
         {
-            var text = HudUiPrimitives.CreateLabel(parent, "WeightPlaceholder", "Вес — / — реликвий", 18, BurmaldaHudPalette.TextTertiary, bold: false, TextAnchor.MiddleLeft);
+            var text = HudUiPrimitives.CreateLabel(parent, "WeightPlaceholder", GameText.Choose("Relic weight — / —", "Вес — / — реликвий"), 18, BurmaldaHudPalette.TextTertiary, bold: false, TextAnchor.MiddleLeft);
             AnchorTopLeft((RectTransform)text.transform, topLeftOffset, new Vector2(300f, 32f));
         }
 
@@ -364,7 +364,7 @@ namespace Burmalda.DebugVisuals.HudDesign
             // "Отклик Шахты: Эхо ×N" — розовая плашка.
             var echoPanel = HudUiPrimitives.CreateRoundedPanel(root, "EchoBadge", BurmaldaHudPalette.LegendaryPink, BurmaldaHudPalette.LegendaryPink, 0, 999);
             AnchorTopLeft((RectTransform)echoPanel.transform, new Vector2(ReferenceWidth / 2f - 140f, -(TopMargin + 60f)), new Vector2(280f, 48f));
-            var echoLabel = HudUiPrimitives.CreateLabel(echoPanel.transform, "Label", "ОТКЛИК ШАХТЫ: ЭХО ×2", 16, BurmaldaHudPalette.GoldButtonText, bold: true, TextAnchor.MiddleCenter);
+            var echoLabel = HudUiPrimitives.CreateLabel(echoPanel.transform, "Label", GameText.Choose("MINE ECHO ×2", "ОТКЛИК ШАХТЫ: ЭХО ×2"), 16, BurmaldaHudPalette.GoldButtonText, bold: true, TextAnchor.MiddleCenter);
             var echoLabelRect = (RectTransform)echoLabel.transform;
             echoLabelRect.anchorMin = Vector2.zero;
             echoLabelRect.anchorMax = Vector2.one;
