@@ -39,7 +39,9 @@ namespace Burmalda.DebugVisuals
         private const float ButtonHeight = DebugPanelLayout.RestartButtonHeight;
         private const float Margin = DebugPanelLayout.Margin;
 
+#if !BURMALDA_CRAZYGAMES_BASIC
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Bootstrap()
         {
             var host = new GameObject(nameof(RestartButton));

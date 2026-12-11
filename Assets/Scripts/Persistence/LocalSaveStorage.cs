@@ -12,7 +12,11 @@ namespace Burmalda.Persistence
     /// </summary>
     public sealed class LocalSaveStorage : ISaveStorage
     {
+#if BURMALDA_CRAZYGAMES_BASIC
+        private const string Key = "burmalda_crazygames_save_v1";
+#else
         private const string Key = "burmalda_save";
+#endif
         private const string FileName = "burmalda_save.json";
 
 #if UNITY_WEBGL && !UNITY_EDITOR

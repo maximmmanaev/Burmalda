@@ -488,6 +488,12 @@ namespace Burmalda.Persistence.Tests
     public class SaveStorageFactoryTests
     {
         [Test]
+        public void CrazyGamesBasic_UsesSdkIndependentImplementation()
+        {
+            Assert.IsInstanceOf<LocalSaveStorage>(SaveStorageFactory.Select(true, "h", crazyGamesBasic: true));
+        }
+
+        [Test]
         public void Select_NotWebGl_IsLocalOnly()
         {
             Assert.IsInstanceOf<LocalSaveStorage>(SaveStorageFactory.Select(false, "h"));

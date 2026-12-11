@@ -35,6 +35,12 @@ namespace Burmalda.Platform.Tests
     public class PlatformServicesFactoryTests
     {
         [Test]
+        public void CrazyGamesBasic_UsesSdkIndependentImplementation()
+        {
+            Assert.IsInstanceOf<NullPlatformServices>(PlatformServicesFactory.Select(true, crazyGamesBasic: true));
+        }
+
+        [Test]
         public void Select_NotWebGlPlayer_ReturnsNull()
         {
             Assert.IsInstanceOf<NullPlatformServices>(PlatformServicesFactory.Select(false));

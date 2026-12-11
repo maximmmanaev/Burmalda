@@ -34,7 +34,9 @@ namespace Burmalda.DebugVisuals
         private const float ButtonWidth = DebugPanelLayout.HudButtonWidth;
         private const float ButtonHeight = DebugPanelLayout.HudButtonHeight;
 
+#if !BURMALDA_CRAZYGAMES_BASIC
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Bootstrap()
         {
             var host = new GameObject(nameof(RunHudTogglePanel));

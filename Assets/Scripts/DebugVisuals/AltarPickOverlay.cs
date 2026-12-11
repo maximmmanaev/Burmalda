@@ -146,9 +146,9 @@ namespace Burmalda.DebugVisuals
             {
                 AddLabel(AltarPickText.ReplaceTitle(_session.Pending.Category), 40, new Vector2(0f, 400f), 1000f, 70f);
                 AddCard(_session.Pending, new Vector2(0f, 150f), 0.72f, null);
-                AddLabel("заменяет", 30, new Vector2(0f, -45f), 400f, 40f);
+                AddLabel(GameText.Choose("replaces", "заменяет"), 30, new Vector2(0f, -45f), 400f, 40f);
                 LayoutCards(_session.ReplaceCandidates, relic => _session.Replace(relic.Id), () => Render(), -300f, 0.8f);
-                AddButton("Назад", new Vector2(0f, -560f), () => { _session.BackToCards(); Render(); });
+                AddButton(GameText.Choose("Back", "Назад"), new Vector2(0f, -560f), () => { _session.BackToCards(); Render(); });
             }
         }
 

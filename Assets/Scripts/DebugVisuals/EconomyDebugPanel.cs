@@ -54,7 +54,9 @@ namespace Burmalda.DebugVisuals
         private const float ToggleButtonSize = DebugPanelLayout.EcoButtonSize;
         private const float TopOffset = DebugPanelLayout.EcoTopOffset;
 
+#if !BURMALDA_CRAZYGAMES_BASIC
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Bootstrap()
         {
             var host = new GameObject(nameof(EconomyDebugPanel));

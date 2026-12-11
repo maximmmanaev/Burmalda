@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using Burmalda.Camp;
 using Burmalda.Currencies;
 using Burmalda.FateRoll;
@@ -164,8 +165,8 @@ namespace Burmalda.DebugVisuals
             _inPlaceLabel = NewText("InPlaceLabel", 30, new Vector2(270f, -140f), 260f, 50f);
             _result = NewText("Result", 36, new Vector2(0f, -210f), 860f, 70f);
 
-            _rollButton = NewButton("Бросить", new Vector2(-220f, -310f), HandleRollClicked);
-            _declineButton = NewButton("Отказаться", new Vector2(220f, -310f), HandleDeclineClicked);
+            _rollButton = NewButton(GameText.Choose("Roll", "Бросить"), new Vector2(-220f, -310f), HandleRollClicked);
+            _declineButton = NewButton(GameText.Choose("Decline", "Отказаться"), new Vector2(220f, -310f), HandleDeclineClicked);
             _panel.SetActive(false);
         }
 

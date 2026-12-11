@@ -15,7 +15,11 @@ namespace Burmalda.EditorTools
     {
         public const string OutputPath = "Builds/WebGL";
 
-        public static void Build()
+        public static void Build() => BuildPlayer(false);
+
+        public static void BuildCrazyGames() => BuildPlayer(true);
+
+        private static void BuildPlayer(bool crazyGames)
         {
             var scenes = EditorBuildSettings.scenes
                 .Where(s => s.enabled)
@@ -23,14 +27,17 @@ namespace Burmalda.EditorTools
                 .ToArray();
 
             var originalCompression = PlayerSettings.WebGL.compressionFormat;
+            var originalFallback = PlayerSettings.WebGL.decompressionFallback;
             BuildReport report;
             try
             {
-                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+                PlayerSettings.WebGL.compressionFormat = crazyGames ? WebGLCompressionFormat.Brotli : WebGLCompressionFormat.Disabled;
+                if (crazyGames) PlayerSettings.WebGL.decompressionFallback = true;
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = scenes,
-                    locationPathName = OutputPath,
+                    locationPathName = crazyGames ? "Builds/CrazyGames" : OutputPath,
+                    extraScriptingDefines = crazyGames ? new[] { "BURMALDA_CRAZYGAMES_BASIC" } : System.Array.Empty<string>(),
                     target = BuildTarget.WebGL,
                     options = BuildOptions.None
                 });
@@ -38,6 +45,13 @@ namespace Burmalda.EditorTools
             finally
             {
                 PlayerSettings.WebGL.compressionFormat = originalCompression;
+                PlayerSettings.WebGL.decompressionFallback = originalFallback;
+            }
+
+            if (crazyGames && report.summary.result == BuildResult.Succeeded)
+            {
+                const string page = "Builds/CrazyGames/index.html";
+                System.IO.File.WriteAllText(page, System.IO.File.ReadAllText(page).Replace("<html lang=\"ru\">", "<html lang=\"en\">"));
             }
 
             Debug.Log($"[WebGLBuild] {report.summary.result}, ошибок {report.summary.totalErrors}, предупреждений {report.summary.totalWarnings}");
