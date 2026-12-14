@@ -863,7 +863,7 @@ namespace Burmalda.DebugVisuals
                     _ => 0
                 };
                 _propertyBlock.SetFloat(ModeId, mode);
-                if (texture != null && (mode == 1 || mode == 2 || mode == 5)) _propertyBlock.SetTexture(BaseMapId, texture);
+                if (texture != null && (mode == 2 || mode == 5)) _propertyBlock.SetTexture(BaseMapId, texture);
                 renderer.SetPropertyBlock(_propertyBlock);
                 return kind;
             }

@@ -6,6 +6,39 @@ namespace Burmalda.DebugVisuals.Tests
     public class EmberTests
     {
         [Test]
+        public void CampDoesNotReleasePlatformPause()
+        {
+            var scale = Time.timeScale;
+            try
+            {
+                Movement.GameplayGate.SetCamp(true);
+                Assert.IsTrue(Movement.GameplayGate.IsBlocked);
+                Movement.GameplayGate.SetPlatformPaused(true);
+                Movement.GameplayGate.SetCamp(false);
+                Assert.AreEqual(0, Time.timeScale);
+            }
+            finally
+            {
+                Movement.GameplayGate.SetCamp(false);
+                Movement.GameplayGate.SetPlatformPaused(false);
+            }
+            Assert.AreEqual(scale, Time.timeScale);
+        }
+
+        [TestCase(0f)]
+        [TestCase(1f)]
+        public void CampBeatHasSoftEdgesAndHeadroom(float strength)
+        {
+            var clip = ProceduralSfx.Beat(strength);
+            var samples = new float[clip.samples];
+            Assert.IsTrue(clip.GetData(samples, 0));
+            Assert.AreEqual(0, samples[0], .0001f);
+            Assert.AreEqual(0, samples[samples.Length - 1], .0001f);
+            Assert.That(Mathf.Max(samples), Is.InRange(.02f, .16f));
+            Assert.GreaterOrEqual(Mathf.Min(samples), -.16f);
+        }
+
+        [Test]
         public void StairTopMeetsGridEvenWhenControllerIsOffset()
         {
             var host = new GameObject("Offset host");

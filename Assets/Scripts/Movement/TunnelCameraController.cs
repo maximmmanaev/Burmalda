@@ -319,6 +319,13 @@ namespace Burmalda.Movement
             // Твин интро -> устоявшийся режим (см. doc-комментарий класса) —
             // не-op, пока ConfirmRun не вызван, и не-op после того, как твин
             // уже отыграл целиком.
+#if BURMALDA_CRAZYGAMES_BASIC
+            if (_snapEntrance && _camera != null)
+            {
+                _follow.SnapToTarget();
+                _snapEntrance = false;
+            }
+#endif
             _follow.AdvanceIntroTween(Time.deltaTime);
 
             // Эдж-скролл УБРАН (2026-08-18, прямой запрос владельца продукта —
@@ -363,11 +370,20 @@ namespace Burmalda.Movement
         // твин в устоявшийся игровой режим, см. doc-комментарий ConfirmRun.
         private void HandleRunConfirmed() => _follow?.ConfirmRun();
 
+#if BURMALDA_CRAZYGAMES_BASIC
+        private bool _snapEntrance;
+#endif
         private void RebuildFollow()
         {
             DisposeFollow();
             if (_input == null || _input.Trail == null) return;
             _follow = new TunnelCameraFollow(_input.Trail, _input.Projection, _heightOffset, _pitchDegrees, _introPitchDegrees, _introHeightOffsetZ);
+#if BURMALDA_CRAZYGAMES_BASIC
+            // Prepare the steady pitch before computing the first frame's FOV.
+            _follow.ConfirmRun();
+            _follow.AdvanceIntroTween(TunnelCameraFollow.TweenDurationSeconds);
+            _snapEntrance = true;
+#endif
         }
 
         private void DisposeFollow()

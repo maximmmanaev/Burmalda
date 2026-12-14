@@ -180,7 +180,7 @@ namespace Burmalda.DebugVisuals
         }
     }
 
-    /// <summary>Звук «удара» открытия, синтезируется кодом (без файлов): падающий тон с шумом. Сила 0..1 — громче и ниже.</summary>
+    /// <summary>Звук «удара» открытия, синтезируется кодом (без файлов): деревянный щипок с обертонами. Сила 0..1 — громче и ниже.</summary>
     public static class ProceduralSfx
     {
         private static readonly Dictionary<int, AudioClip> Cache = new Dictionary<int, AudioClip>();
@@ -192,16 +192,17 @@ namespace Burmalda.DebugVisuals
             const int rate = 22050;
             var seconds = 0.25f + key * 0.12f;
             var samples = new float[(int)(rate * seconds)];
-            var rng = new System.Random(key + 7);
-            var f = 330f - key * 45f;
+
+            var f = 293.66f * Mathf.Pow(2f, -key / 6f);
             var phase = 0f;
             for (var i = 0; i < samples.Length; i++)
             {
                 var t = i / (float)samples.Length;
-                phase += 2f * Mathf.PI * Mathf.Lerp(f, f * 0.4f, t) / rate;
-                var env = Mathf.Exp(-5f * t);
-                var noise = ((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-30f * t) * 0.5f;
-                samples[i] = (Mathf.Sin(phase) * 0.7f + noise) * env * (0.35f + 0.1f * key);
+                phase += 2f * Mathf.PI * f * (1f + .12f * Mathf.Exp(-38f * t)) / rate;
+                var env = Mathf.SmoothStep(0, 1, i / (.008f * rate)) * Mathf.Exp(-5f * t) * (1f - t);
+                var tone = Mathf.Sin(phase) + .42f * Mathf.Sin(phase * 1.5f)
+                    + .24f * Mathf.Sin(phase * 3.01f) * Mathf.Exp(-12f * t);
+                samples[i] = tone * env * (.075f + .005f * key);
             }
 
             clip = AudioClip.Create("beat" + key, samples.Length, 1, rate, false);

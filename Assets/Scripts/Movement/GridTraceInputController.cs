@@ -11,7 +11,10 @@ namespace Burmalda.Movement
         private static bool _loading;
         private static bool _platformPaused;
         private static float _previousTimeScale = 1f;
-        public static bool IsBlocked => _loading || _platformPaused;
+        public static bool IsBlocked => _loading || _platformPaused || _camp;
+        private static bool _camp;
+        public static void SetCamp(bool value) => SetBlocked(ref _camp, value);
+        public static bool CanEnter => !_loading && !_platformPaused;
 
         public static void SetLoading(bool value) => SetBlocked(ref _loading, value);
         public static void SetPlatformPaused(bool value) => SetBlocked(ref _platformPaused, value);

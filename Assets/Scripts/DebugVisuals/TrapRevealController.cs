@@ -106,7 +106,7 @@ namespace Burmalda.DebugVisuals
 
         // Однополюсный low-pass коэффициент — сглаживает белый шум до
         // более глухого "каменного" тембра, не резкого шипения.
-        private const float NoiseSmoothing = 0.5f;
+        private const float NoiseSmoothing = .11f;
 
         // "Зерно" скрежета — амплитудная модуляция, имитирующая неровное
         // трение (не гладкий непрерывный шум). Частота падает к концу клипа
@@ -139,7 +139,7 @@ namespace Burmalda.DebugVisuals
                 var grain = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(grainPhase));
 
                 var envelope = Mathf.Sin(Mathf.PI * t); // плавный подъём-спад — без щелчка на границах клипа
-                samples[i] = filteredNoise * grain * envelope * 0.55f;
+                samples[i] = filteredNoise * grain * envelope * .17f;
             }
 
             clip.SetData(samples, 0);

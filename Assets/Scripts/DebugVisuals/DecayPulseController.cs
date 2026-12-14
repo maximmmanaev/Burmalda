@@ -131,8 +131,8 @@ namespace Burmalda.DebugVisuals
             {
                 var t = i / (float)sampleCount;
                 phase += 2f * Mathf.PI * FrequencyHz / SampleRate;
-                var envelope = 1f - t; // линейный спад — без щелчка на конце клипа
-                samples[i] = Mathf.Sin(phase) * envelope * 0.6f;
+                var envelope = Mathf.SmoothStep(0, 1, t * 10) * (1f - t);
+                samples[i] = Mathf.Sin(phase) * envelope * .087f;
             }
 
             clip.SetData(samples, 0);

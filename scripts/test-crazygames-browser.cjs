@@ -74,7 +74,7 @@ async function run() {
         const box=await geometry();
         const shot=phase=>page.screenshot({path:path.join(out,name+'-'+phase+'.png')});
         await page.waitForTimeout(1200);
-        await shot('start');
+        await shot('camp');
         async function tap(y, column=.5) {
           const x=box.x+box.width*column, top=box.y+box.height*y;
           if(mobile) await page.touchscreen.tap(x,top);
@@ -99,9 +99,14 @@ async function run() {
           });
           recorder.start();
         });
-        // Project the first tile at the entrance, then follow the camera anchor.
+        // Exercise both camp controls with touch and mouse, without tapping the player.
+        const useDoor = [390,907,844].includes(width);
+        timings.entrance = useDoor ? 'door' : 'play';
+        await tap(useDoor ? .39 : .86);
+        await shot('start');
+        timings.afterEntranceMs = await frame.evaluate(()=>performance.now());
         const aspect=box.width/box.height;
-        await tap(.5+.393*aspect);
+
         await page.waitForTimeout(900);
         await shot('steady');
         for(const y of [.66-.14*aspect,.57,.53,.58]) await tap(y);

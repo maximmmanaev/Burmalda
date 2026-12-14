@@ -1,4 +1,6 @@
 using Burmalda.Core;
+using Burmalda.Movement;
+using Burmalda.DebugVisuals.HudDesign;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -49,7 +51,60 @@ namespace Burmalda.DebugVisuals
 
         private Camp.Camp Camp => _campController.Camp;
 
-        private void Start() => BuildPanel();
+        private void Start()
+        {
+            BuildPanel();
+#if BURMALDA_CRAZYGAMES_BASIC
+            BuildEntrance();
+#endif
+        }
+
+#if BURMALDA_CRAZYGAMES_BASIC
+        private void BuildEntrance()
+        {
+            var backdrop = Resources.Load<Texture2D>("Ember/Camp");
+            if (backdrop == null) return;
+            GameplayGate.SetCamp(true);
+            var root = Rect("Expedition", _panel.transform.parent, Vector2.zero, Vector2.zero);
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            var canvas = root.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 500;
+            root.gameObject.AddComponent<GraphicRaycaster>();
+            var art = Rect("Sanctuary", root, Vector2.zero, Vector2.zero);
+            art.gameObject.AddComponent<RawImage>().texture = backdrop;
+            var fit = art.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectRatio = 9f / 16f;
+            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            var audio = gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+
+            void Enter()
+            {
+                if (!GameplayGate.CanEnter || !root.gameObject.activeSelf) return;
+                audio.PlayOneShot(ProceduralSfx.Beat(0));
+                GameplayGate.SetCamp(false);
+                root.gameObject.SetActive(false);
+            }
+
+            var gate = Button(art, "", Vector2.zero, new Vector2(470, 650), Enter);
+            var hit = (RectTransform)gate.transform;
+            hit.anchorMin = new Vector2(.28f, .43f);
+            hit.anchorMax = new Vector2(.72f, .77f);
+            hit.sizeDelta = Vector2.zero;
+            gate.GetComponent<Image>().color = Color.clear;
+            var play = HudUiPrimitives.EmberPanel(root, "Play", true);
+            play.raycastTarget = true;
+            play.rectTransform.anchorMin = play.rectTransform.anchorMax = new Vector2(.5f, .14f);
+            play.rectTransform.sizeDelta = new Vector2(550, 152);
+            play.rectTransform.anchoredPosition = Vector2.zero;
+            var action = play.gameObject.AddComponent<Button>();
+            action.targetGraphic = play;
+            action.onClick.AddListener(Enter);
+            Label(play.transform, "PLAY", 66, Vector2.zero, 520, 145, new Color32(65, 30, 20, 255));
+        }
+#endif
 
         private void Show(CampController camp, Action onStartRun)
         {

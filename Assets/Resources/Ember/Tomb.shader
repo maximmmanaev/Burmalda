@@ -88,10 +88,22 @@ Shader "Burmalda/Ember/Tomb"
                     col*=lerp(.13,1,saturate(1+i.local.y*17))*(.25+.75*saturate(n.y));
                     if(_Mode==1)
                     {
-                        float3 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv).rgb;
-                        float gold=smoothstep(.15,.55,tex.g);
+                        // Mirrored leather boots with a staggered stance, brass cuffs and toe caps.
+                        float y=i.local.z+.045*sign(i.local.x);
+                        float x=abs(i.local.x)-.158-.15*y;
+                        float2 d=abs(float2(x,y)) - float2(.038,.197);
+                        float dist=length(max(d,0))-.102;
                         float rim=exp(-abs(edge-.454)*57);
-                        col=col*.91+float3(1,.29,.025)*(gold*1.85+rim+.063);
+                        float3 gold=float3(1,.48,.065);
+                        col+=gold*(rim+.095);
+                        col=lerp(col,gold*1.6,1-smoothstep(.011,.037,dist));
+                        float3 boot=float3(.052,.015,.008);
+                        float toe=smoothstep(.064,.091,y);
+                        boot+=float3(.23,.071,.016)*toe*saturate(1-abs(x+.025)*7);
+                        float cuff=1-smoothstep(.027,.041,abs(y+.14));
+                        float lace=1-smoothstep(.009,.021,abs(abs(y+.01)-.04));
+                        boot+=gold*(cuff+.48*lace)*saturate((-dist-.01)*50);
+                        col=lerp(col,boot,1-smoothstep(-.012,.011,dist));
                     }
                     if(_Mode==2)
                     {
