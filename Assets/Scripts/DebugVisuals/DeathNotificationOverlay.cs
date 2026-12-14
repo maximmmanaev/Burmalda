@@ -58,6 +58,8 @@ namespace Burmalda.DebugVisuals
         private GameObject _overlayRoot;
         private Text _reasonText;
         private string _lastMessage;
+        private FateRollOverlay _pendingRoll;
+        private bool _waitingForDice;
 
         /// <summary>Тестируемый флаг (issue #266, критерий приёмки — "проверяемо через состояние/флаг") — истинно, пока уведомление показано.</summary>
         public bool IsShowingDeathNotification { get; private set; }
@@ -86,6 +88,8 @@ namespace Burmalda.DebugVisuals
                 _wiredRunState.Died += HandleDied;
                 Hide(); // новый забег — скрыть уведомление прошлого, если оно ещё висело
             }
+            if (_waitingForDice && (_pendingRoll == null || !_pendingRoll.ShowingResultFor(_wiredRunState)))
+                ShowNotification();
         }
 
         private void OnDisable()
@@ -97,6 +101,16 @@ namespace Burmalda.DebugVisuals
         private void HandleDied(string reason)
         {
             _lastMessage = BuildMessage(reason);
+            // §31. Не перекрываем исход броска кнопкой повтора. При отказе результата нет.
+            _pendingRoll = FindFirstObjectByType<FateRollOverlay>();
+            _waitingForDice = _pendingRoll != null && _pendingRoll.ShowingResultFor(_wiredRunState);
+            if (!_waitingForDice) ShowNotification();
+        }
+
+        private void ShowNotification()
+        {
+            _waitingForDice = false;
+            _pendingRoll = null;
             IsShowingDeathNotification = true;
 
             if (_reasonText != null) _reasonText.text = _lastMessage;
@@ -105,6 +119,8 @@ namespace Burmalda.DebugVisuals
 
         private void Hide()
         {
+            _waitingForDice = false;
+            _pendingRoll = null;
             IsShowingDeathNotification = false;
             if (_overlayRoot != null) _overlayRoot.SetActive(false);
         }
@@ -133,7 +149,12 @@ namespace Burmalda.DebugVisuals
             // "невозможное не заметить" (критерий приёмки issue #266)
             // обязано читаться даже если открыта дебаг-панель.
             canvas.sortingOrder = 1000;
-            canvasHost.AddComponent<CanvasScaler>();
+            var scaler = canvasHost.AddComponent<CanvasScaler>();
+#if BURMALDA_CRAZYGAMES_BASIC
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1000f, 1400f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+#endif
             canvasHost.AddComponent<GraphicRaycaster>();
 
             _overlayRoot = new GameObject("Overlay");

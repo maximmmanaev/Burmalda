@@ -112,6 +112,22 @@ namespace Burmalda.DebugVisuals.Tests
         }
 
         [Test]
+        public void LosingRoll_ShowsDiceBeforeRestart()
+        {
+            SetUp(dieValue: 1);
+            var fate = _overlayObject.AddComponent<FateRollOverlay>();
+            InvokePrivate(fate, "BuildPanel");
+            InvokePrivate(fate, "Update");
+            KillPlayer();
+            _runController.RunState.RollFate();
+            Assert.IsFalse(_runController.RunState.IsAlive);
+            Assert.IsFalse(_overlay.IsShowingDeathNotification);
+            ((GameObject)GetPrivateField(fate, "_panel")).SetActive(false);
+            InvokePrivate(_overlay, "Update");
+            Assert.IsTrue(_overlay.IsShowingDeathNotification);
+        }
+
+        [Test]
         public void Died_MessageContainsDeathReason()
         {
             SetUp();
