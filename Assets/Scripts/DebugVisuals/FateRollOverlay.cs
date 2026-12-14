@@ -40,6 +40,9 @@ namespace Burmalda.DebugVisuals
         private GameObject _panel;
         private Text _title, _stake, _dice, _result, _deathLabel, _altarLabel, _inPlaceLabel;
         private RectTransform _deathBar, _altarBar, _inPlaceBar;
+#if BURMALDA_CRAZYGAMES_BASIC
+        private HudDesign.EmberDie _leftDie, _rightDie;
+#endif
         private Button _rollButton, _declineButton;
         private float _hideAt = -1f;
 
@@ -99,7 +102,12 @@ namespace Burmalda.DebugVisuals
 
             var mana = _currency != null && _currency.RunManaCrystals != null ? _currency.RunManaCrystals.Total : 0;
             _stake.text = FateRollScreenText.Stake(mana, _camp != null ? _camp.Carried.Count : 0);
+#if BURMALDA_CRAZYGAMES_BASIC
+            _leftDie.Show(0);
+            _rightDie.Show(0);
+#else
             _dice.text = "?   ?";
+#endif
             _result.text = "";
             _rollButton.interactable = _declineButton.interactable = true;
             _hideAt = -1f;
@@ -109,7 +117,12 @@ namespace Burmalda.DebugVisuals
         private void HandleRolled(FateRollResult result)
         {
             if (_panel == null) return;
+#if BURMALDA_CRAZYGAMES_BASIC
+            _leftDie.Show(result.Die1);
+            _rightDie.Show(result.Die2);
+#else
             _dice.text = $"{result.Die1}   {result.Die2}";
+#endif
             _result.text = FateRollOutcomeText.BuildMessage(result);
             _result.color = FateRollOutcomeText.ResolveColor(result.Outcome);
             _rollButton.interactable = _declineButton.interactable = false;
@@ -156,12 +169,24 @@ namespace Burmalda.DebugVisuals
 #endif
             canvasHost.AddComponent<GraphicRaycaster>();
 
+#if BURMALDA_CRAZYGAMES_BASIC
+            var panel = HudDesign.HudUiPrimitives.EmberPanel(canvasHost.transform, "FateRollPanel");
+            panel.rectTransform.sizeDelta = new Vector2(920, 810);
+            _panel = panel.gameObject;
+#else
             _panel = NewRect("FateRollPanel", canvasHost.transform, new Vector2(0.5f, 0.5f), new Vector2(900f, 780f), Vector2.zero).gameObject;
             _panel.AddComponent<Image>().color = new Color(0.08f, 0.07f, 0.06f, 0.94f);
+#endif
 
             _title = NewText("Title", 56, new Vector2(0f, 320f), 800f, 80f);
             _stake = NewText("Stake", 32, new Vector2(0f, 240f), 800f, 50f);
+#if BURMALDA_CRAZYGAMES_BASIC
+            _title.color = new Color32(255, 212, 130, 255);
+            _leftDie = new HudDesign.EmberDie(_panel.transform, -1);
+            _rightDie = new HudDesign.EmberDie(_panel.transform, 1);
+#else
             _dice = NewText("Dice", 140, new Vector2(0f, 90f), 800f, 180f);
+#endif
 
             var barHost = NewRect("Chances", _panel.transform, new Vector2(0.5f, 0.5f), new Vector2(800f, 50f), new Vector2(0f, -70f));
             _deathBar = NewBar(barHost, DeathBarColor);
@@ -213,9 +238,16 @@ namespace Burmalda.DebugVisuals
 
         private Button NewButton(string label, Vector2 pos, UnityEngine.Events.UnityAction onClick)
         {
+#if BURMALDA_CRAZYGAMES_BASIC
+            var image = HudDesign.HudUiPrimitives.EmberPanel(_panel.transform, label + "Button", pos.x < 0);
+            var rect = image.rectTransform;
+            rect.sizeDelta = new Vector2(380, 106);
+            rect.anchoredPosition = pos;
+#else
             var rect = NewRect(label + "Button", _panel.transform, new Vector2(0.5f, 0.5f), new Vector2(380f, 100f), pos);
             var image = rect.gameObject.AddComponent<Image>();
             image.color = new Color(0.22f, 0.2f, 0.18f, 1f);
+#endif
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(onClick);
@@ -231,6 +263,9 @@ namespace Burmalda.DebugVisuals
             text.fontStyle = FontStyle.Bold;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = Color.white;
+#if BURMALDA_CRAZYGAMES_BASIC
+            if (pos.x < 0) text.color = new Color32(58, 28, 12, 255);
+#endif
             return button;
         }
     }

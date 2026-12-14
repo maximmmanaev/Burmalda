@@ -40,6 +40,13 @@ namespace Burmalda.DebugVisuals
             return Meshes[name];
         }
 
+        // Variation is visual only. Keep the gameplay random stream untouched.
+        public static string Obstacle(int row, int column)
+        {
+            uint key = unchecked((uint)(row * 31 + column) * 2654435761u);
+            return ((key >> 16) % 3) switch { 0 => "Seal", 1 => "Drum", _ => "Rubble" };
+        }
+
         public static Mesh Floor(float progress, bool worn) =>
             Get(progress >= .72f ? "Split" : progress >= .32f ? "Fissure" : worn ? "Worn" : "Intact");
 

@@ -616,6 +616,16 @@ namespace Burmalda.DebugVisuals
             _collapseStates[coordinate] = new CollapseState(basePosition, baseRotation, tiltTarget);
             _collapseElapsedSeconds[coordinate] = 0f;
 
+#if BURMALDA_CRAZYGAMES_BASIC
+            // The pool stays in the grid as the broken mesh tilts through it.
+            var pool = EmberKit.Place(_parent, "Pool", basePosition);
+            _propertyBlock.Clear();
+            _propertyBlock.SetFloat(ModeId, 2);
+            var lava = _artCatalog?.Get(TileArtKind.Lava);
+            if (lava != null) _propertyBlock.SetTexture(BaseMapId, lava);
+            pool.GetComponent<Renderer>().SetPropertyBlock(_propertyBlock);
+            _wallObjects.Add(pool);
+#endif
             SpawnCollapseDebris(basePosition);
         }
 
@@ -1080,7 +1090,7 @@ namespace Burmalda.DebugVisuals
         private GameObject CreateBlockedObstruction(GridCoordinate coordinate, Vector3 tileWorldPosition)
         {
 #if BURMALDA_CRAZYGAMES_BASIC
-            var seal = EmberKit.Place(_parent, "Seal", tileWorldPosition);
+            var seal = EmberKit.Place(_parent, EmberKit.Obstacle(coordinate.Row, coordinate.Column), tileWorldPosition);
             float height = .78f + .11f * ((coordinate.Row + coordinate.Column * 2) % 3);
             seal.transform.localScale = new Vector3(1, height, 1);
             return seal;

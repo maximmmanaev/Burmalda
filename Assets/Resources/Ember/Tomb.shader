@@ -95,8 +95,14 @@ Shader "Burmalda/Ember/Tomb"
                     }
                     if(_Mode==2)
                     {
-                        float3 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv).rgb;
-                        col=tex*float3(2.2,1.55,1)*(.88+.12*sin(4*_Time.y+q.x*5));
+                        float t=_Time.y*.29;
+                        float flow=noise(p.xz*4.3+float2(t,-t));
+                        float2 ripples=.019*sin(uv.yx*14+t*5+flow*4);
+                        float3 crust=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,saturate(uv+ripples)).rgb;
+                        float seam=smoothstep(.35,.49,edge+.044*(flow-.5));
+                        float heat=.68+.42*flow;
+                        col=crust*float3(1.48,1.12,.77)*heat+float3(.56,.05,.002)*seam*heat;
+                        col+=float3(.31,.022,.003)*smoothstep(.51,.91,flow);
                     }
                     if(_Mode==3 || _Mode==4)
                     {

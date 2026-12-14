@@ -21,6 +21,13 @@ namespace Burmalda.DebugVisuals.HudDesign
     /// </summary>
     public static class HudUiPrimitives
     {
+        public static Image EmberPanel(Transform parent, string name, bool primary = false)
+        {
+            return primary
+                ? CreateRoundedGradientPanel(parent, name, new Color32(255, 219, 136, 255), new Color32(219, 137, 47, 255), 22)
+                : CreateRoundedPanel(parent, name, new Color32(29, 17, 21, 248), new Color32(189, 128, 62, 255), 3, 22);
+        }
+
         private const int TextureSize = 64;
         private static Font _sharedFont;
 
@@ -310,7 +317,7 @@ namespace Burmalda.DebugVisuals.HudDesign
             return dx * dx + dy * dy <= r * r;
         }
 
-        private static Sprite BuildCircleSprite(Color32 fill)
+        internal static Sprite BuildCircleSprite(Color32 fill)
         {
             var tex = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var pixels = new Color32[TextureSize * TextureSize];

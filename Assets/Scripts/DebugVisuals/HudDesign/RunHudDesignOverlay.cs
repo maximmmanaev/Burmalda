@@ -246,8 +246,21 @@ namespace Burmalda.DebugVisuals.HudDesign
         private void BuildNormalHud(Transform parent)
         {
             // Мана — ВСЕГДА полная непрозрачность (issue: "кроме текущего числа маны и яруса").
+#if BURMALDA_CRAZYGAMES_BASIC
+            var manaPlate = HudUiPrimitives.EmberPanel(parent, "ManaPlate");
+            var tierPlate = HudUiPrimitives.EmberPanel(parent, "TierPlate");
+            manaPlate.raycastTarget = tierPlate.raycastTarget = false;
+            AnchorTopLeft(manaPlate.rectTransform, new Vector2(20, -38), new Vector2(177, 64));
+            AnchorTopRight(tierPlate.rectTransform, new Vector2(-20, -38), new Vector2(158, 64));
+#endif
             var manaCounter = HudUiPrimitives.CreateCurrencyCounter(parent, "ManaCounter", BurmaldaHudPalette.ManaPurple, HudUiPrimitives.CurrencyIconShape.Diamond);
+#if BURMALDA_CRAZYGAMES_BASIC
+            AnchorTopLeft((RectTransform)manaCounter.ValueText.transform.parent, new Vector2(41, -50), new Vector2(145, 40));
+            manaCounter.ValueText.resizeTextForBestFit = true;
+            manaCounter.ValueText.resizeTextMaxSize = 30;
+#else
             AnchorTopLeft((RectTransform)manaCounter.ValueText.transform.parent, new Vector2(24f, -TopMargin), new Vector2(160f, 40f));
+#endif
             _manaAnimator = manaCounter.ValueText.gameObject.AddComponent<HudCounterAnimator>();
 
             // Ярус — ВСЕГДА полная непрозрачность, справа сверху. Отступ —
@@ -257,8 +270,9 @@ namespace Burmalda.DebugVisuals.HudDesign
             _tierText = HudUiPrimitives.CreateLabel(parent, "TierLabel", GameText.Choose("TIER 1", "ЯРУС 0"), 20, BurmaldaHudPalette.TextSecondary, bold: true, TextAnchor.MiddleRight);
 #if BURMALDA_CRAZYGAMES_BASIC
             _tierText.fontSize = 28;
-            _tierText.color = BurmaldaHudPalette.TextPrimary;
-            AnchorTopRight(_tierText.rectTransform, new Vector2(-24f, -TopMargin), new Vector2(160f, 40f));
+            _tierText.color = new Color32(255, 215, 143, 255);
+            _tierText.alignment = TextAnchor.MiddleCenter;
+            AnchorTopRight(_tierText.rectTransform, new Vector2(-20, -50), new Vector2(158, 40));
 #else
             AnchorTopRight(_tierText.rectTransform, new Vector2(-24f, -TierTopOffset), new Vector2(160f, 32f));
 #endif

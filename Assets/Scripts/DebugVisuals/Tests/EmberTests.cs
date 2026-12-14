@@ -20,6 +20,54 @@ namespace Burmalda.DebugVisuals.Tests
             finally { Object.DestroyImmediate(host); }
         }
 
+        [Test]
+        public void RuinsStayInsideBlockedCell()
+        {
+            var variants = new System.Collections.Generic.HashSet<string>();
+            for (int row = 0; row < 20; row++)
+            for (int col = 0; col < 5; col++)
+            {
+                string key = EmberKit.Obstacle(row, col);
+                Assert.AreEqual(key, EmberKit.Obstacle(row, col));
+                var bounds = EmberKit.Get(key).bounds;
+                Assert.GreaterOrEqual(bounds.min.x, -.49f);
+                Assert.LessOrEqual(bounds.max.x, .49f);
+                Assert.GreaterOrEqual(bounds.min.z, -.49f);
+                Assert.LessOrEqual(bounds.max.z, .49f);
+                Assert.Less(bounds.max.y, 1f);
+                variants.Add(key);
+            }
+            Assert.AreEqual(3, variants.Count);
+        }
+
+        [Test]
+        public void LavaFitsBelowTheCollapsingSlab()
+        {
+            var bounds = EmberKit.Get("Pool").bounds;
+            Assert.AreEqual(1, bounds.size.x, .001f);
+            Assert.AreEqual(1, bounds.size.z, .001f);
+            Assert.That(bounds.max.y, Is.InRange(-.16f, -.04f));
+        }
+
+        [Test]
+        public void DiceShowActualPipsAndClearForNextOffer()
+        {
+            var root = new GameObject("Fate");
+            try
+            {
+                var die = new HudDesign.EmberDie(root.transform, 1);
+                foreach (int value in new[] { 1, 2, 3, 4, 5, 6, 0 })
+                {
+                    die.Show(value);
+                    int shown = 0;
+                    foreach (var image in root.GetComponentsInChildren<UnityEngine.UI.Image>())
+                        if (image.name == "Pip") shown++;
+                    Assert.AreEqual(value, shown);
+                }
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [TestCase(0f, "Intact")]
         [TestCase(.45f, "Fissure")]
         [TestCase(.85f, "Split")]
