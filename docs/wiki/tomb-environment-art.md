@@ -62,3 +62,7 @@ blender --background --python Tools/Blender/Tomb/generate_tomb_modular.py
 
 `TombEnvironmentAssetTests` проверяет импорт, ссылки, размеры, pivots, UV,
 нормали, URP-материал, Android-лимиты, стыковку и runtime-коллайдеры.
+
+## Пробы песчаника
+
+[Сравнение Sculta, Blender и Unity](../../Experiments/Sandstone/Refined/README.md) хранится отдельно от игровых ресурсов. Fissure и Split рассматриваются как стадии повреждения.
