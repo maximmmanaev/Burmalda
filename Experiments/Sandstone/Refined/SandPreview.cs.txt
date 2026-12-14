@@ -1,0 +1,130 @@
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Burmalda.Movement;
+using Burmalda.DebugVisuals;
+
+public static class SandPreview
+{
+    const string Dir = "Experiments/Sandstone/Refined/";
+    [Serializable] public class View { public int byteOffset, byteLength; }
+    [Serializable] public class Layout { public View[] bufferViews; }
+
+    // Only the Sculta export layout used here: float3 positions and normals, ushort indices.
+    static Mesh Read(string name)
+    {
+        using var r = new BinaryReader(File.OpenRead(Dir + name + ".glb"));
+        if (r.ReadUInt32() != 0x46546C67 || r.ReadInt32()!=2) throw new InvalidDataException();
+        r.BaseStream.Position=12;
+        int length=r.ReadInt32();
+        r.ReadInt32();
+        var views=JsonUtility.FromJson<Layout>(System.Text.Encoding.UTF8.GetString(r.ReadBytes(length))).bufferViews;
+        long start=r.BaseStream.Position+8;
+        Vector3[] Vectors(int index)
+        {
+            r.BaseStream.Position=start+views[index].byteOffset;
+            var data=new Vector3[views[index].byteLength/12];
+            for(int i=0;i<data.Length;i++)
+                data[i]=new Vector3(-r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+            return data;
+        }
+        var v=Vectors(0);
+        var n=Vectors(1);
+        var uv=new Vector2[v.Length];
+        for(int i=0;i<v.Length;i++)
+        {
+            float u=(v[i].x+.5f)*.96f+.02f;
+            float y=(v[i].z+.5f)*.46f+.52f;
+            if(n[i].y<.93f || v[i].y<-.001f)
+                y=.04f+.43f*Mathf.Clamp01((1+v[i].y*14)*.64f+Mathf.Max(0,n[i].y)*.36f);
+            uv[i]=new Vector2(u,y);
+        }
+        r.BaseStream.Position=start+views[2].byteOffset;
+        var t=new int[views[2].byteLength/2];
+        int bad=0;
+        for(int i=0;i<t.Length;i+=3)
+        {
+            int a=t[i]=r.ReadUInt16(), c=t[i+2]=r.ReadUInt16(), b=t[i+1]=r.ReadUInt16();
+            var cross=Vector3.Cross(v[b]-v[a],v[c]-v[a]);
+            if(Vector3.Dot(cross,n[a]+n[b]+n[c])<=0 || (v[a].y==0 && v[b].y==0 && v[c].y==0 && cross.y<=0)) bad++;
+        }
+        var mesh=new Mesh{name=name,vertices=v,normals=n,uv=uv,triangles=t};
+        mesh.RecalculateTangents();
+        var box=mesh.bounds;
+        Debug.Log($"SAND {name} vertices={v.Length} tris={t.Length/3} normalsFailed={bad} bounds={box}");
+        if(bad>0 || (box.size-new Vector3(1,.12f,1)).magnitude>.0001f ||
+            (box.center-new Vector3(0,-.06f,0)).magnitude>.0001f) throw new InvalidDataException(name);
+        return mesh;
+    }
+
+    public static void Capture()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+        var cam=Camera.main;
+        var type=typeof(ScenePostProcessing);
+        foreach(var method in new[]{"SetupProceduralSky","SetupFog","FixDirectionalLightYaw","CreateGlobalVolume","EnablePostProcessingOnCamera"})
+            type.GetMethod(method,BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,
+                method.StartsWith("Enable") ? new object[]{cam}:null);
+        var rt=new RenderTexture(720,1280,24);
+        cam.targetTexture=rt;
+        cam.aspect=720f/1280;
+        float d=TunnelCameraFraming.ComputeSteadyStateGroundDistanceToReferenceRow(0,1,TunnelCameraFollow.TrailingRowsBehindPlayer);
+        float h=TunnelCameraFraming.ComputeDesiredHorizontalFovDegrees(6,d,50,1);
+        cam.fieldOfView=TunnelCameraFraming.ComputeVerticalFovDegrees(h,cam.aspect);
+        float offset=TunnelCameraAnchor.ComputeTrailingDistanceForAnchor(6,50,cam.fieldOfView,.46f);
+        cam.transform.SetPositionAndRotation(new Vector3(0,6,-offset),Quaternion.Euler(50,0,0));
+        var meshes=Array.ConvertAll(new[]{"Intact","Worn","Fissure","Split"},Read);
+        var mat=new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Tomb/Materials/TombSandstone.mat"));
+        mat.enableInstancing=true;
+        // Upper half: broad mineral variation. Lower half: recessed faces.
+        var atlas=new Texture2D(256,512,TextureFormat.RGBA32,true,true);
+        for(int j=0;j<512;j++)
+        for(int i=0;i<256;i++)
+        {
+            float grain=.8f+.32f*Mathf.PerlinNoise(i/58f,j/65f)+.09f*Mathf.PerlinNoise(i/15f,j/12f);
+            float shade=j<256 ? .075f+.88f*Mathf.Pow(j/255f,2.4f) : 1;
+            var color=new Color(.226f,.096f,.041f)*grain*shade;
+            color.a=1;
+            atlas.SetPixel(i,j,color);
+        }
+        atlas.Apply();
+        mat.SetTexture("_BaseMap",atlas);
+        mat.SetFloat("_BumpScale",.12f);
+        var groups=Array.ConvertAll(meshes,_=>new System.Collections.Generic.List<Matrix4x4>());
+        var rp=new RenderParams(mat){camera=cam,shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On,receiveShadows=true};
+        var rng=new System.Random(35);
+        int tris=0;
+        for(int z=-5;z<=12;z++)
+        for(int x=-2;x<=2;x++)
+        {
+
+            var matrix=Matrix4x4.TRS(new Vector3(x,0,z),Quaternion.Euler(0,90*rng.Next(4),0),Vector3.one);
+            int id=x==0 && z==0 ? 3 : x==0 && z==1 ? 2 : rng.Next(4)==0 ? 1 : 0;
+            groups[id].Add(matrix);
+
+            tris+=meshes[id].triangles.Length/3;
+        }
+        void Submit(UnityEngine.Rendering.ScriptableRenderContext context,Camera active)
+        {
+            if(active!=cam) return;
+            for(int i=0;i<4;i++)
+            {
+                Graphics.RenderMeshInstanced(rp,meshes[i],0,groups[i].ToArray());
+                Debug.Log($"SAND submission {meshes[i].name} instances={groups[i].Count}");
+            }
+        }
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering+=Submit;
+        cam.Render();
+        cam.Render();
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=Submit;
+        Debug.Log($"SAND {mat.shader.name} smooth={mat.GetFloat("_Smoothness")} tris={tris} fov={cam.fieldOfView} offset={offset} draws={UnityStats.drawCalls}");
+        RenderTexture.active=rt;
+        var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+        image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+        image.Apply();
+        File.WriteAllBytes(Dir+"Unity.png",image.EncodeToPNG());
+    }
+}
