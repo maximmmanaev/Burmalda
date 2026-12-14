@@ -115,9 +115,9 @@ namespace Burmalda.DebugVisuals
         // короче и тише звуков ловушек/распада (TrapRevealController/
         // DecayPulseController) — играет на КАЖДЫЙ шаг, должен быть
         // ненавязчивым фоном, не акцентом.
-        private const float ClipDurationSeconds = .108f;
+        private const float ClipDurationSeconds = 0.045f;
         private const int SampleRate = 44100;
-        private const float NoiseSmoothing = .08f;
+        private const float NoiseSmoothing = 0.35f;
 
         private static AudioClip BuildClickClip()
         {
@@ -135,9 +135,8 @@ namespace Burmalda.DebugVisuals
                 var whiteNoise = (float)(random.NextDouble() * 2.0 - 1.0);
                 filteredNoise += (whiteNoise - filteredNoise) * NoiseSmoothing;
 
-                var envelope = Mathf.SmoothStep(0, 1, t * 20) * Mathf.Pow(1f - t, 3f);
-                var wood = Mathf.Sin(2 * Mathf.PI * t * (26 - 5 * t));
-                samples[i] = (.17f * wood + .077f * Mathf.Sin(2 * Mathf.PI * t * 52) + filteredNoise * .13f) * envelope;
+                var envelope = Mathf.Pow(1f - t, 4f); // резкий спад — короткий щелчок, не хвост
+                samples[i] = filteredNoise * envelope * 0.35f; // тише скрежета/стука — на каждый шаг
             }
 
             ExpeditionAudio.Register(ExpeditionAudio.Step, samples, SampleRate);

@@ -7,6 +7,65 @@ namespace Burmalda.DebugVisuals.Tests
     {
         [TestCase(true)]
         [TestCase(false)]
+        public void RockSignalsOneImpactEvenWhenItMisses(bool hit)
+        {
+            var grid = new Core.TunnelGrid(5);
+            var trail = new Movement.GridTraceTrail(grid, new Core.GridCoordinate(0, 2));
+            var trigger = new Core.GridCoordinate(1, 2);
+            var target = new Core.GridCoordinate(2, 2);
+            grid.GetOrCreateTile(trigger).MarkFallingRockTrigger(target);
+            using var rock = new Movement.FallingRockTrapSystem(grid, trail, new Movement.RealTimeThreatScheduler());
+            var impacts = 0;
+            rock.Landed += () => impacts++;
+            Assert.IsTrue(trail.TryAdvanceTo(trigger));
+            Assert.IsTrue(trail.TryAdvanceTo(hit ? target : new Core.GridCoordinate(1, 1)));
+            Assert.AreEqual(0, impacts);
+            rock.Tick(10);
+            rock.Tick(10);
+            Assert.AreEqual(1, impacts);
+        }
+
+        [Test]
+        public void BreachSignalsOnceWithoutRepeatingOnSubsequentFrames()
+        {
+            var host = new GameObject("Wall audio test");
+            try
+            {
+                var grid = new Core.TunnelGrid(5);
+                var trail = new Movement.GridTraceTrail(grid, new Core.GridCoordinate(0, 2));
+                var tile = grid.GetOrCreateTile(new Core.GridCoordinate(1, 2));
+                tile.MarkBlocked();
+                using var visual = new TunnelDebugVisual(grid, trail, new Movement.WorldGridProjection(1, 5), host.transform);
+                int hits = 0;
+                visual.WallBroken += () => hits++;
+                visual.Tick(0);
+                Assert.AreEqual(0, hits);
+                Assert.IsTrue(tile.BreakWall());
+                visual.Tick(0);
+                visual.Tick(0);
+                Assert.AreEqual(1, hits);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [TestCase("TrapRevealScrape", 44247)]
+        [TestCase("Arrow", 44123)]
+        [TestCase("Rock", 3550)]
+        [TestCase("Wall", 23134)]
+        public void SoundHasAudiblePcm(string name, int sampleCount)
+        {
+            var data = Resources.Load<TextAsset>("Ember/" + name);
+            Assert.IsNotNull(data);
+            var bytes = data.bytes;
+            Assert.AreEqual(2 * sampleCount, bytes.Length);
+            int peak = 0;
+            for (int i = 0; i < bytes.Length; i += 2)
+                peak = Mathf.Max(peak, Mathf.Abs((int)System.BitConverter.ToInt16(bytes, i)));
+            Assert.That(peak, Is.InRange(1024, 32766));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
         public void InPlaceRevivalLeavesNoPrintsOnLava(bool collapse)
         {
             var grid = new Core.TunnelGrid(5);

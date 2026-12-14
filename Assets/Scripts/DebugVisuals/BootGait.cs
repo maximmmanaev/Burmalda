@@ -51,7 +51,7 @@ namespace Burmalda.DebugVisuals
         {
             var obj = new GameObject(side > 0 ? "Right print" : "Left print");
             obj.transform.SetParent(parent, false);
-            obj.transform.localScale = new Vector3(.385f, .8f, 1) * size;
+            obj.transform.localScale = new Vector3(.1925f, .4f, 1) * size;
             obj.transform.rotation = Quaternion.Euler(90, side * 8, 0);
             obj.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             var renderer = obj.AddComponent<MeshRenderer>();
@@ -68,8 +68,8 @@ namespace Burmalda.DebugVisuals
             if (_camera == null) _camera = Camera.main;
             var size = input.Projection.TileSize;
             var center = input.Projection.ToWorldPosition(input.Trail.CurrentPosition) + Vector3.up * .05f;
-            float lead = _gait.RightNext ? -.055f : .055f;
-            var offset = new Vector3(.183f, 0, lead) * size;
+            float lead = _gait.RightNext ? -.0275f : .0275f;
+            var offset = new Vector3(.0915f, 0, lead) * size;
             _left.position = center - offset;
             _right.position = center + offset;
             var current = input.Trail.CurrentPosition;

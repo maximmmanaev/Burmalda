@@ -103,6 +103,7 @@ namespace Burmalda.DebugVisuals
         private readonly GridTraceTrail _trail;
         private readonly WorldGridProjection _projection;
         private readonly Transform _parent;
+        public event Action WallBroken;
         private readonly Dictionary<GridCoordinate, GameObject> _tileObjects = new Dictionary<GridCoordinate, GameObject>();
         private readonly Material _templateMaterial;
 #if BURMALDA_CRAZYGAMES_BASIC
@@ -1080,12 +1081,11 @@ namespace Burmalda.DebugVisuals
             // визуальную нагрузку "здесь нельзя пройти" для этой плиты.
             if (!state.IsBlocked || state.IsBombCollapsed)
             {
-                // Плита перестала бы быть Blocked только при полном
-                // пересборе сетки нового забега (Dispose очищает всё) — ни
-                // MarkBlocked, ни TransitionToBlocked не имеют обратного
-                // метода — но защищаемся симметрично на случай уже
-                // созданного булыжника, тот же приём, что UpdateGateDirectionHint.
-                if (_blockedObstructions.TryGetValue(coordinate, out var staleObstruction)) staleObstruction.SetActive(false);
+                if (_blockedObstructions.TryGetValue(coordinate, out var staleObstruction) && staleObstruction.activeSelf)
+                {
+                    staleObstruction.SetActive(false);
+                    if (!state.IsBlocked && !state.IsBombCollapsed) WallBroken?.Invoke();
+                }
                 return;
             }
 
