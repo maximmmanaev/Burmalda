@@ -23,8 +23,12 @@ async function run() {
     fs.createReadStream(file).pipe(res);
   });
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
-  const browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader'] });
+  let browser;
   try {
+    const args = process.env.QA_METAL === '1'
+      ? ['--use-gl=angle','--use-angle=metal']
+      : ['--enable-unsafe-swiftshader'];
+    browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH,args });
     for (const [width,height,mobile] of [[390,844,true],[430,932,true],[844,390,false],[907,510,false],[1216,684,false],[800,450,true]]) {
       const name = width+'x'+height;
       const context = await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
@@ -45,10 +49,13 @@ async function run() {
       const messages=[], failures=[], requests=[];
       page.on('console',m=>messages.push(m.text()));
       page.on('pageerror',e=>failures.push(e.message));
+      page.on('response',r=>{if(r.status()>=400) failures.push(r.status()+' '+r.url());});
       page.on('requestfailed',r=>failures.push(r.url()));
       page.on('request',r=>requests.push(r.url()));
       try {
-        const ready = page.waitForEvent('console',{predicate:m=>m.text().includes('[Save] Progress restored'),timeout:90000});
+        const ready = page.waitForEvent('console',{
+          predicate:m=>/\[Save\] Progress restored|does not support WebGL/i.test(m.text()),timeout:90000
+        }).then(m=>assert.ok(m.text().includes('[Save] Progress restored'),m.text()));
         await Promise.all([ready,page.goto('http://127.0.0.1:'+server.address().port)]);
         const frame=page.frames().find(f=>f.url().includes('/game/index.html'));
         const timings=await frame.evaluate(async()=>{
@@ -66,9 +73,10 @@ async function run() {
         }
         const box=await geometry();
         const shot=phase=>page.screenshot({path:path.join(out,name+'-'+phase+'.png')});
+        await page.waitForTimeout(1200);
         await shot('start');
-        async function tap(y) {
-          const x=box.x+box.width/2, top=box.y+box.height*y;
+        async function tap(y, column=.5) {
+          const x=box.x+box.width*column, top=box.y+box.height*y;
           if(mobile) await page.touchscreen.tap(x,top);
           else await page.mouse.click(x,top,{delay:110});
           await page.waitForTimeout(550);
@@ -98,6 +106,10 @@ async function run() {
           const end=Date.now()+13000;
           while(Date.now()<end) {
             for(const y of [.53,.47,.40]) await tap(y);
+            // Exercise the roll and restart hit areas when a run ends.
+            await tap(.5+.31*box.width/box.height,.28);
+            await page.waitForTimeout(600);
+            await tap(.75);
           }
           const video=await frame.evaluate(()=>window.finishRecording());
           fs.writeFileSync(path.join(out,'gameplay.webm'),Buffer.from(video,'base64'));
@@ -114,6 +126,6 @@ async function run() {
         await context.close();
       }
     }
-  } finally {await browser.close();server.close();}
+  } finally {server.close();await browser?.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

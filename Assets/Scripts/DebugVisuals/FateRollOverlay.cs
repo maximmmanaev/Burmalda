@@ -43,6 +43,9 @@ namespace Burmalda.DebugVisuals
         private Button _rollButton, _declineButton;
         private float _hideAt = -1f;
 
+        internal bool ShowingResultFor(RunState run) =>
+            ReferenceEquals(run, _wired) && _hideAt > 0f && _panel != null && _panel.activeInHierarchy;
+
         private void Start()
         {
             EnsureEventSystemExists();
@@ -145,7 +148,12 @@ namespace Burmalda.DebugVisuals
             var canvas = canvasHost.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
-            canvasHost.AddComponent<CanvasScaler>();
+            var scaler = canvasHost.AddComponent<CanvasScaler>();
+#if BURMALDA_CRAZYGAMES_BASIC
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1000f, 1400f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+#endif
             canvasHost.AddComponent<GraphicRaycaster>();
 
             _panel = NewRect("FateRollPanel", canvasHost.transform, new Vector2(0.5f, 0.5f), new Vector2(900f, 780f), Vector2.zero).gameObject;

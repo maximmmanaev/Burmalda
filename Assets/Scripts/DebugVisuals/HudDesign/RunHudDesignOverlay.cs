@@ -95,6 +95,7 @@ namespace Burmalda.DebugVisuals.HudDesign
         private CanvasGroup _dimGroup;
         private HudCounterAnimator _manaAnimator;
         private Text _tierText;
+        private Text _firstSteps;
 
         private GameObject _aimHighlight;
 
@@ -123,6 +124,21 @@ namespace Burmalda.DebugVisuals.HudDesign
             // RunBootstrap") — единственный источник живых игровых систем.
             _input = RunBootstrap.Instance?.Input;
             _currency = RunBootstrap.Instance?.Currency;
+
+            if (_firstSteps != null && _input?.Trail != null)
+            {
+                int visited = _input.Trail.Path.Count;
+                if (visited >= 4)
+                {
+                    Destroy(_firstSteps.transform.parent.gameObject);
+                    _firstSteps = null;
+                }
+                else
+                {
+                    _firstSteps.text = RunHudFormatting.FirstSteps(visited, _input.PreviewTarget.HasValue);
+                    _firstSteps.transform.parent.gameObject.SetActive(_input.IsAlive && !GameplayGate.IsBlocked && visited > 0);
+                }
+            }
 
             UpdateCurrencyCounters();
             UpdateAimState();
@@ -157,7 +173,7 @@ namespace Burmalda.DebugVisuals.HudDesign
             if (_tierText != null)
             {
                 var depthTier = RunBootstrap.Instance?.DepthTier;
-                _tierText.text = depthTier != null ? (GameText.English ? $"TIER {depthTier.CurrentTier}" : $"ЯРУС {depthTier.CurrentTier}") : GameText.Choose("TIER —", "ЯРУС —");
+                _tierText.text = depthTier != null ? (GameText.English ? RunHudFormatting.TierLabel(depthTier.CurrentTier) : $"ЯРУС {depthTier.CurrentTier}") : GameText.Choose("TIER —", "ЯРУС —");
             }
         }
 
@@ -238,8 +254,14 @@ namespace Burmalda.DebugVisuals.HudDesign
             // TierTopOffset, не голый TopMargin (см. её doc-комментарий):
             // единственный элемент этого HUD, соседствующий с колонкой
             // debug-кнопок RESTART/ECO/TO CAMP в том же верхнем правом углу.
-            _tierText = HudUiPrimitives.CreateLabel(parent, "TierLabel", GameText.Choose("TIER 0", "ЯРУС 0"), 20, BurmaldaHudPalette.TextSecondary, bold: true, TextAnchor.MiddleRight);
-            AnchorTopRight((RectTransform)_tierText.transform, new Vector2(-24f, -TierTopOffset), new Vector2(160f, 32f));
+            _tierText = HudUiPrimitives.CreateLabel(parent, "TierLabel", GameText.Choose("TIER 1", "ЯРУС 0"), 20, BurmaldaHudPalette.TextSecondary, bold: true, TextAnchor.MiddleRight);
+#if BURMALDA_CRAZYGAMES_BASIC
+            _tierText.fontSize = 28;
+            _tierText.color = BurmaldaHudPalette.TextPrimary;
+            AnchorTopRight(_tierText.rectTransform, new Vector2(-24f, -TopMargin), new Vector2(160f, 40f));
+#else
+            AnchorTopRight(_tierText.rectTransform, new Vector2(-24f, -TierTopOffset), new Vector2(160f, 32f));
+#endif
 
             // Всё остальное (слоты билда, вес) — притушается при примеривании.
             var dimHost = HudUiPrimitives.CreateRect(parent, "DimmableGroup");
@@ -255,8 +277,22 @@ namespace Burmalda.DebugVisuals.HudDesign
             // ни отображения. Раньше здесь был CoinsCounter, читавший
             // CurrencyController.RunCoins — само поле удалено этой задачей.
             // Ключей тоже нет (PRD v10-3): счётчик удалён, ряд слотов поднят на его место.
+#if BURMALDA_CRAZYGAMES_BASIC
+            var hint = HudUiPrimitives.CreateRoundedPanel(parent, "FirstSteps", new Color32(33, 20, 15, 229),
+                new Color32(198, 142, 73, 220), 2, 20);
+            hint.raycastTarget = false;
+            var box = hint.rectTransform;
+            box.anchorMin = box.anchorMax = new Vector2(.5f, .8f);
+            box.sizeDelta = new Vector2(510, 68);
+            _firstSteps = HudUiPrimitives.CreateLabel(box, "Instruction", "", 29, BurmaldaHudPalette.TextPrimary,
+                true, TextAnchor.MiddleCenter);
+            _firstSteps.raycastTarget = false;
+            _firstSteps.rectTransform.sizeDelta = box.sizeDelta;
+            hint.gameObject.SetActive(false);
+#else
             BuildLoadoutSlotsRow(dimHost, new Vector2(24f, -TopMargin - 62f));
             BuildWeightPlaceholder(dimHost, new Vector2(24f, -TopMargin - 138f));
+#endif
         }
 
         // issue: "здесь стоп — в коде нет понятия «активная сборка на забег», собери визуальный ряд, данные не подставляй".
