@@ -34,6 +34,22 @@ async function run() {
       const context = await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
       const page = await context.newPage();
       await page.addInitScript(()=>{
+        // Meter only the sound check. Do not rely on the existence of an AudioClip.
+        const connect=AudioNode.prototype.connect;
+        window.checkPeak=0;
+        AudioNode.prototype.connect=function(node,...args){
+          if (node===this.context.destination && this instanceof GainNode) {
+            const meter=this.context.createAnalyser();
+            connect.call(this,meter);
+            const samples=new Float32Array(meter.fftSize);
+            const timer=setInterval(()=>{
+              meter.getFloatTimeDomainData(samples);
+              for(const x of samples) window.checkPeak=Math.max(window.checkPeak,Math.abs(x));
+            },20);
+            setTimeout(()=>clearInterval(timer),450);
+          }
+          return connect.call(this,node,...args);
+        };
         document.addEventListener('load',event=>{
           if(event.target.tagName!=='SCRIPT' || !event.target.src.includes('.loader.js')) return;
           const create=window.createUnityInstance;
@@ -74,13 +90,16 @@ async function run() {
         const box=await geometry();
         const shot=phase=>page.screenshot({path:path.join(out,name+'-'+phase+'.png')});
         await page.waitForTimeout(1200);
-        await shot('start');
+        await shot('camp');
         async function tap(y, column=.5) {
           const x=box.x+box.width*column, top=box.y+box.height*y;
           if(mobile) await page.touchscreen.tap(x,top);
           else await page.mouse.click(x,top,{delay:110});
           await page.waitForTimeout(550);
         }
+        await tap(.954);
+        timings.soundPeak=await frame.evaluate(()=>window.checkPeak);
+        assert.ok(timings.soundPeak>.01, 'Silent camp sound check: '+name);
         const record = width === 390;
         if (record) await frame.evaluate(()=>{
           const canvas=document.querySelector('canvas');
@@ -99,13 +118,45 @@ async function run() {
           });
           recorder.start();
         });
-        await tap(.95);
-        for(const y of [.54,.49,.42,.46]) await tap(y);
+        // Exercise both camp controls with touch and mouse, without tapping the player.
+        const useDoor = [390,907,844].includes(width);
+        timings.entrance = useDoor ? 'door' : 'play';
+        await tap(useDoor ? .39 : .86);
+        await shot('start');
+        timings.afterEntranceMs = await frame.evaluate(()=>performance.now());
+        const aspect=box.width/box.height;
+
+        await page.waitForTimeout(900);
+        await shot('steady');
+        if (record) {
+          const session = await context.newCDPSession(page);
+          async function touch(type, y) {
+            const point = {x:box.x+box.width*.5,y:box.y+box.height*y};
+            await session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[point]});
+            await page.waitForTimeout(300);
+          }
+          await touch('touchStart',.66);
+          await touch('touchMove',.66-.14*aspect);
+          await shot('right');
+          await touch('touchMove',.66);
+          await touch('touchEnd',.66);
+          await shot('cancel');
+          await tap(.66-.14*aspect);
+          await page.waitForTimeout(500);
+          await touch('touchStart',.66-.14*aspect);
+          await shot('left');
+          await touch('touchEnd',.66-.14*aspect);
+          await tap(.53);
+          await tap(.58);
+          await session.detach();
+        } else {
+          for(const y of [.66-.14*aspect,.57,.53,.58]) await tap(y);
+        }
         await shot('moved');
         if(record) {
           const end=Date.now()+13000;
           while(Date.now()<end) {
-            for(const y of [.53,.47,.40]) await tap(y);
+            for(const y of [.58,.54,.51]) await tap(y);
             // Exercise the roll and restart hit areas when a run ends.
             await tap(.5+.31*box.width/box.height,.28);
             await page.waitForTimeout(600);

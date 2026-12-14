@@ -111,7 +111,8 @@ namespace Burmalda.DebugVisuals
             _fxStart = Time.unscaledTime;
             _fxColor = color;
             _fxStrength = strength;
-            if (_audio != null && strength > 0f) _audio.PlayOneShot(ProceduralSfx.Beat(strength), 0.8f);
+            if (_audio != null && strength > 0f) ExpeditionAudio.Play(
+                ExpeditionAudio.Beat + Mathf.RoundToInt(Mathf.Clamp01(strength) * 4f), _audio, ProceduralSfx.Beat(strength), .8f);
         }
 
         private void AnimateFx()

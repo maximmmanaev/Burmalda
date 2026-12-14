@@ -112,6 +112,9 @@ namespace Burmalda.Movement
         private ArrowWaveTrapSystem _arrowWave;
         private BombTrapSystem _bomb;
         private BladeTactTrapSystem _bladeTact;
+        public event Action RockLanded;
+        private void OnRockLanded() => RockLanded?.Invoke();
+
         private FallingRockTrapSystem _fallingRock;
         private MovingWallTrap _movingWall;
 
@@ -183,6 +186,7 @@ namespace Burmalda.Movement
             _fallingRock = new FallingRockTrapSystem(grid, _trail, new RealTimeThreatScheduler());
             // Задача «падающий камень: новая спецификация» — ретранслирует
             // на стабильное событие этого Controller'а, см. её doc-комментарий.
+            _fallingRock.Landed += OnRockLanded;
             _fallingRock.PlayerCrushed += OnFallingRockPlayerCrushed;
             _movingWall = new MovingWallTrap(grid, _trail, new RealTimeThreatScheduler());
         }
@@ -203,6 +207,7 @@ namespace Burmalda.Movement
             _bladeTact?.Dispose();
             _bladeTact = null;
             if (_fallingRock != null) _fallingRock.PlayerCrushed -= OnFallingRockPlayerCrushed;
+            if (_fallingRock != null) _fallingRock.Landed -= OnRockLanded;
             _fallingRock?.Dispose();
             _fallingRock = null;
             _movingWall?.Dispose();

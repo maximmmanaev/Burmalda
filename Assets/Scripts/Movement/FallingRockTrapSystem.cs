@@ -174,6 +174,8 @@ namespace Burmalda.Movement
             _scheduler.ScheduleActivation(target, DelaySeconds);
         }
 
+        public event Action Landed;
+
         private void OnTileDue(GridCoordinate coordinate)
         {
             // Свой экземпляр RealTimeThreatScheduler на систему (issue
@@ -182,6 +184,7 @@ namespace Burmalda.Movement
             // (не координата триггера — см. doc-комментарий класса).
             var tile = _grid.GetOrCreateTile(coordinate);
             tile.EndFallingRockWarning();
+            Landed?.Invoke();
 
             if (_trail.CurrentPosition == coordinate)
             {

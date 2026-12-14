@@ -52,6 +52,13 @@ namespace Burmalda.DebugVisuals
         private AudioSource _audioSource;
         private AudioClip _clickClip;
 
+#if BURMALDA_CRAZYGAMES_BASIC
+        private void Start()
+        {
+            _audioSource = gameObject.AddComponent<AudioSource>();
+            _clickClip = BuildClickClip();
+        }
+#endif
         private void Update()
         {
             if (_input == null) _input = FindFirstObjectByType<GridTraceInputController>();
@@ -100,7 +107,7 @@ namespace Burmalda.DebugVisuals
             if (_audioSource == null) _audioSource = gameObject.AddComponent<AudioSource>();
             if (_clickClip == null) _clickClip = BuildClickClip();
 
-            _audioSource.PlayOneShot(_clickClip);
+            ExpeditionAudio.Play(ExpeditionAudio.Step, _audioSource, _clickClip);
         }
 
         // Короткий мягкий "тик" — фильтрованный шум, не чистый тон (ближе к
@@ -132,6 +139,7 @@ namespace Burmalda.DebugVisuals
                 samples[i] = filteredNoise * envelope * 0.35f; // тише скрежета/стука — на каждый шаг
             }
 
+            ExpeditionAudio.Register(ExpeditionAudio.Step, samples, SampleRate);
             clip.SetData(samples, 0);
             return clip;
         }

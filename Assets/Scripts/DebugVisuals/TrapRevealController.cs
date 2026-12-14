@@ -13,25 +13,8 @@ namespace Burmalda.DebugVisuals
     /// вибрацию (оба требования задачи — "проигрывается звук",
     /// "срабатывает вибрация устройства").
     ///
-    /// <b>Звук — процедурный, без арт-ассета</b>, тем же прямым прецедентом,
-    /// что <see cref="PickupFeedback"/> для партиклов (её doc-комментарий:
-    /// "прямой запрос владельца продукта... без единого арт-ассета") — в
-    /// проекте нет ни одного AudioClip-ассета и звукового пайплайна, а
-    /// сочинять конкретный дизайн звука не в скоупе агента.
-    ///
-    /// <b>Issue #264 (2026-09-14, «сменить звук раскрытия ловушки на
-    /// скрежет/трение тяжёлого предмета о каменный пол»):</b> раньше здесь
-    /// был короткий восходящий синус-бип ("TrapRevealBeep") — заменён
-    /// процедурным "скрежетом" (<see cref="BuildRevealClip"/>, клип
-    /// "TrapRevealStoneScrape") — тот же принцип, что и раньше (функциональная
-    /// заглушка под описание, не финальный саунд-дизайн, готового/близкого
-    /// звукового ассета в проекте по-прежнему нет — заводить его не в
-    /// скоупе агента). Синтез — фильтрованный шум (мягче чистого шипения)
-    /// с "зернистой" амплитудной модуляцией понижающейся частоты (имитирует
-    /// неровное трение тяжёлого предмета, замедляющееся к концу), не чистый
-    /// тон — узнаваемо ДРУГОЙ звук на слух, чем у
-    /// <see cref="DecayPulseController"/> (низкий "стук") и новый щелчок шага
-    /// (<see cref="StepClickController"/>).
+    /// Сигнатура звучит один раз при раскрытии. Стрела и камень звучат при
+    /// выстреле и приземлении независимо от того, задели ли игрока.
     ///
     /// <b>Вибрация — <see cref="Handheld.Vibrate"/></b>, единственный
     /// портативный способ без нативного платформенного кода: у него нет
@@ -59,6 +42,30 @@ namespace Burmalda.DebugVisuals
         private AudioSource _audioSource;
         private AudioClip _revealClip;
 
+        private TrapSystemsController _traps;
+        private AudioClip _arrow, _rock;
+
+        private void Start()
+        {
+            _audioSource = gameObject.AddComponent<AudioSource>();
+            _revealClip = BuildRevealClip();
+            _arrow = ExpeditionAudio.Load(ExpeditionAudio.Arrow, "Arrow");
+            _rock = ExpeditionAudio.Load(ExpeditionAudio.Rock, "Rock");
+        }
+
+        private void OnDisable()
+        {
+            if (_traps == null) return;
+            _traps.ArrowWaveStarted -= OnShot;
+            _traps.RockLanded -= OnImpact;
+            _traps = null;
+        }
+
+        private void OnShot(int row, RowWaveDirection direction) =>
+            ExpeditionAudio.Play(ExpeditionAudio.Arrow, _audioSource, _arrow);
+
+        private void OnImpact() => ExpeditionAudio.Play(ExpeditionAudio.Rock, _audioSource, _rock, .45f);
+
         private void Update()
         {
             // Ленивый поиск/пересборка — тот же принцип, что у остальных
@@ -68,6 +75,12 @@ namespace Burmalda.DebugVisuals
             // систему на новый Grid после рестарта, а не тикать старый).
             if (_input == null) _input = FindFirstObjectByType<GridTraceInputController>();
             if (_input == null || _input.Grid == null) return;
+
+            if (_traps == null && _input.TryGetComponent(out _traps))
+            {
+                _traps.ArrowWaveStarted += OnShot;
+                _traps.RockLanded += OnImpact;
+            }
 
             if (_system == null || !ReferenceEquals(_systemGrid, _input.Grid))
             {
@@ -95,56 +108,11 @@ namespace Burmalda.DebugVisuals
             if (_audioSource == null) _audioSource = gameObject.AddComponent<AudioSource>();
             if (_revealClip == null) _revealClip = BuildRevealClip();
 
-            _audioSource.PlayOneShot(_revealClip);
+            ExpeditionAudio.Play(ExpeditionAudio.Reveal, _audioSource, _revealClip);
         }
 
-        // Скрежет/трение тяжёлого предмета о камень (issue #264, см.
-        // класс-докстринг — процедурная заглушка под описание, не финальный
-        // саунд-дизайн). Короче секунды — "короткий скрежет", не долгий гул.
-        private const float ClipDurationSeconds = 0.25f;
-        private const int SampleRate = 44100;
-
-        // Однополюсный low-pass коэффициент — сглаживает белый шум до
-        // более глухого "каменного" тембра, не резкого шипения.
-        private const float NoiseSmoothing = 0.5f;
-
-        // "Зерно" скрежета — амплитудная модуляция, имитирующая неровное
-        // трение (не гладкий непрерывный шум). Частота падает к концу клипа
-        // — как будто тяжёлый предмет замедляется, а не едет равномерно.
-        private const float GrainStartHz = 90f;
-        private const float GrainEndHz = 45f;
-
-        private static AudioClip BuildRevealClip()
-        {
-            var sampleCount = Mathf.RoundToInt(ClipDurationSeconds * SampleRate);
-            var clip = AudioClip.Create("TrapRevealStoneScrape", sampleCount, 1, SampleRate, false);
-
-            // Фиксированный сид — один и тот же клип при каждой пересборке
-            // (детерминированность, не критично для звука, но избегает
-            // сюрпризов при повторных вызовах в рамках одного запуска).
-            var random = new System.Random(2026_09_14);
-            var samples = new float[sampleCount];
-            var filteredNoise = 0f;
-            var grainPhase = 0f;
-
-            for (var i = 0; i < sampleCount; i++)
-            {
-                var t = i / (float)sampleCount;
-
-                var whiteNoise = (float)(random.NextDouble() * 2.0 - 1.0);
-                filteredNoise += (whiteNoise - filteredNoise) * NoiseSmoothing;
-
-                var grainHz = Mathf.Lerp(GrainStartHz, GrainEndHz, t);
-                grainPhase += 2f * Mathf.PI * grainHz / SampleRate;
-                var grain = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(grainPhase));
-
-                var envelope = Mathf.Sin(Mathf.PI * t); // плавный подъём-спад — без щелчка на границах клипа
-                samples[i] = filteredNoise * grain * envelope * 0.55f;
-            }
-
-            clip.SetData(samples, 0);
-            return clip;
-        }
+        private static AudioClip BuildRevealClip() =>
+            ExpeditionAudio.Load(ExpeditionAudio.Reveal, "TrapRevealScrape");
 
         private void PlayRevealVibration()
         {

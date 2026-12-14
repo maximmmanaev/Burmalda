@@ -24,6 +24,17 @@ namespace Burmalda.DebugVisuals.Tests
         }
 
         [Test]
+        public void RevealIsBoostedWithHeadroomForOtherEffects()
+        {
+            var clip = InvokeBuildRevealClip();
+            var samples = new float[clip.samples];
+            Assert.IsTrue(clip.GetData(samples, 0));
+            float peak = 0f;
+            foreach (var sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
+            Assert.That(peak, Is.InRange(.53f, .62f));
+        }
+
+        [Test]
         public void BuildRevealClip_NameNoLongerReferencesOldBeepSound()
         {
             var clip = InvokeBuildRevealClip();
