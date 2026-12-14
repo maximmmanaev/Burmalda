@@ -34,6 +34,22 @@ async function run() {
       const context = await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
       const page = await context.newPage();
       await page.addInitScript(()=>{
+        // Meter only the sound check. Do not rely on the existence of an AudioClip.
+        const connect=AudioNode.prototype.connect;
+        window.checkPeak=0;
+        AudioNode.prototype.connect=function(node,...args){
+          if (node===this.context.destination && this instanceof GainNode) {
+            const meter=this.context.createAnalyser();
+            connect.call(this,meter);
+            const samples=new Float32Array(meter.fftSize);
+            const timer=setInterval(()=>{
+              meter.getFloatTimeDomainData(samples);
+              for(const x of samples) window.checkPeak=Math.max(window.checkPeak,Math.abs(x));
+            },20);
+            setTimeout(()=>clearInterval(timer),450);
+          }
+          return connect.call(this,node,...args);
+        };
         document.addEventListener('load',event=>{
           if(event.target.tagName!=='SCRIPT' || !event.target.src.includes('.loader.js')) return;
           const create=window.createUnityInstance;
@@ -81,6 +97,9 @@ async function run() {
           else await page.mouse.click(x,top,{delay:110});
           await page.waitForTimeout(550);
         }
+        await tap(.954);
+        timings.soundPeak=await frame.evaluate(()=>window.checkPeak);
+        assert.ok(timings.soundPeak>.01, 'Silent camp sound check: '+name);
         const record = width === 390;
         if (record) await frame.evaluate(()=>{
           const canvas=document.querySelector('canvas');

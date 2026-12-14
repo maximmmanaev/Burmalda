@@ -95,7 +95,7 @@ namespace Burmalda.DebugVisuals
             if (_audioSource == null) _audioSource = gameObject.AddComponent<AudioSource>();
             if (_revealClip == null) _revealClip = BuildRevealClip();
 
-            _audioSource.PlayOneShot(_revealClip);
+            ExpeditionAudio.Play(ExpeditionAudio.Reveal, _audioSource, _revealClip);
         }
 
         // Скрежет/трение тяжёлого предмета о камень (issue #264, см.
@@ -142,6 +142,7 @@ namespace Burmalda.DebugVisuals
                 samples[i] = filteredNoise * grain * envelope * .29f;
             }
 
+            ExpeditionAudio.Register(ExpeditionAudio.Reveal, samples, SampleRate);
             clip.SetData(samples, 0);
             return clip;
         }

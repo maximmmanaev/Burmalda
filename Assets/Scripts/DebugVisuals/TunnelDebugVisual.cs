@@ -807,6 +807,8 @@ namespace Burmalda.DebugVisuals
         {
             var kind = TileArtKindResolver.Resolve(state);
 #if BURMALDA_CRAZYGAMES_BASIC
+            if (!state.IsDestroyed && state.LethalTrap == LethalTrapType.Lava)
+                kind = TileArtKind.Lava;
             // Fresh slabs have a fixed transform and mesh until the first damage.
             if (kind == TileArtKind.Fresh && state.DecayProgress01 <= 0f)
             {

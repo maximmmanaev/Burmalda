@@ -206,6 +206,7 @@ namespace Burmalda.DebugVisuals
             }
 
             clip = AudioClip.Create("beat" + key, samples.Length, 1, rate, false);
+            ExpeditionAudio.Register(ExpeditionAudio.Beat + key, samples, rate);
             clip.SetData(samples, 0);
             return Cache[key] = clip;
         }

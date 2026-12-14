@@ -107,7 +107,7 @@ namespace Burmalda.DebugVisuals
             if (_audioSource == null) _audioSource = gameObject.AddComponent<AudioSource>();
             if (_clickClip == null) _clickClip = BuildClickClip();
 
-            _audioSource.PlayOneShot(_clickClip);
+            ExpeditionAudio.Play(ExpeditionAudio.Step, _audioSource, _clickClip);
         }
 
         // Короткий мягкий "тик" — фильтрованный шум, не чистый тон (ближе к
@@ -140,6 +140,7 @@ namespace Burmalda.DebugVisuals
                 samples[i] = (.17f * wood + .077f * Mathf.Sin(2 * Mathf.PI * t * 52) + filteredNoise * .13f) * envelope;
             }
 
+            ExpeditionAudio.Register(ExpeditionAudio.Step, samples, SampleRate);
             clip.SetData(samples, 0);
             return clip;
         }

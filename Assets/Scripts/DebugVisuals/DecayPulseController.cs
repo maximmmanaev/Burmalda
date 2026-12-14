@@ -117,7 +117,7 @@ namespace Burmalda.DebugVisuals
             if (_audioSource == null) _audioSource = gameObject.AddComponent<AudioSource>();
             if (_pulseClip == null) _pulseClip = BuildPulseClip();
 
-            _audioSource.PlayOneShot(_pulseClip);
+            ExpeditionAudio.Play(ExpeditionAudio.Pulse, _audioSource, _pulseClip);
         }
 
         private static AudioClip BuildPulseClip()
@@ -135,6 +135,7 @@ namespace Burmalda.DebugVisuals
                 samples[i] = Mathf.Sin(phase) * envelope * .155f;
             }
 
+            ExpeditionAudio.Register(ExpeditionAudio.Pulse, samples, SampleRate);
             clip.SetData(samples, 0);
             return clip;
         }

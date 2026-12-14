@@ -69,24 +69,34 @@ Shader "Burmalda/Ember/Tomb"
             {
                 if (_Mode>=7)
                 {
-                    // A separate heel, inset instep and three chevrons in the forefoot.
+                    // Worn lug sole. The centre chevrons, side blocks and heel
+                    // are independent ink islands with the sandstone showing through.
                     float y=i.local.y;
-                    float x=i.local.x*(_Mode==8 ? 1 : -1);
-                    float2 sole=float2(x+.048,y-.16);
-                    float toe=length(sole*float2(2.42,3.55))-1;
-                    float waist=smoothstep(.02,.21,.17-y);
-                    toe=max(toe,(-y-.104)*6);
-                    toe=max(toe,(-x-.46+waist*.19)*3);
-                    float2 h=abs(float2(x-.035,y+.326))-float2(.21,.065);
-                    float heel=(length(max(h,0))-.075)*4;
-                    float dist=min(toe,heel);
-                    clip(.16-dist);
-                    float tread=abs(frac((y-.085*abs(x))*7.7)-.5);
-                    float grooves=(1-smoothstep(.085,.18,tread))*step(-.06,y)*step(y,.31);
-                    grooves=max(grooves,1-smoothstep(.012,.023,abs(y+.326)));
-                    float3 leather=lerp(float3(.028,.009,.006),float3(.56,.27,.078),grooves*.83);
-                    float3 dust=lerp(leather,float3(1.0,.62,.18),smoothstep(-.08,.055,dist));
-                    return half4(dust,1);
+                    float x=i.local.x*(_Mode==8 ? 1.16 : -1.16);
+                    x+=.036*smoothstep(.04,.31,y);
+                    float u=abs(x);
+                    float outer=length(float2(x*1.98,(y-.18)*3.2));
+                    float arch=smoothstep(.0,.18,.12-y);
+                    float fore=max(outer-1,(-y-.108)*4);
+                    fore=max(fore,(-x-.485+arch*.29)*2);
+                    float cap=max(.715-outer,(.297-y)*4);
+                    float bars=abs(frac((y-.045*sign(x)) * 8.25)-.5)-.345;
+                    float lug=max(max(.276-u,bars),y-.294);
+                    float chevron=abs(frac((y+u*.36)*8.25)-.5)-.31;
+                    float arrow=max(max(u-.194,.027-u),chevron);
+                    float toe=max(fore,min(cap,min(lug,arrow)));
+                    float2 h=float2(x-.042,y+.339);
+                    float heel=max(length(h*float2(2.49,6.39))-1,h.y-.116);
+                    float tread=min(abs(h.y+.03)-.017,abs(h.y-.065)-.015);
+                    float slot=abs(h.x)-.123;
+                    float back=max(heel,-min(tread,slot)*3);
+                    back=min(back,max(abs(h.x)-.042,abs(h.y)-.072));
+                    float stamp=min(toe,back);
+                    float wear=hash(floor(i.local.xy*float2(32,64)));
+                    float aa=max(.009,fwidth(stamp)*.19);
+                    clip(aa-stamp);
+                    float3 ink=float3(.024,.009,.005)*(.65+.9*wear);
+                    return half4(lerp(ink,float3(.48,.246,.066),smoothstep(-aa,aa,stamp)*.49),1);
                 }
                 float3 p=i.world;
                 float3 n=normalize(i.normal);

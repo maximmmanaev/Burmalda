@@ -12,6 +12,10 @@ namespace Burmalda.DebugVisuals
         private GridCoordinate _last;
         public bool RightNext { get; private set; } = true;
 
+        public static bool CanPrint(TunnelGrid grid, GridCoordinate coordinate) =>
+            grid.TryGetTile(coordinate, out var tile) && !tile.IsDestroyed &&
+            !tile.IsBombCollapsed && tile.LethalTrap != LethalTrapType.Lava;
+
         public BootGait(GridTraceTrail trail)
         {
             _trail = trail;
@@ -68,7 +72,13 @@ namespace Burmalda.DebugVisuals
             var offset = new Vector3(.183f, 0, lead) * size;
             _left.position = center - offset;
             _right.position = center + offset;
-            if (!input.IsAlive || !input.IsPressed || !input.PreviewTarget.HasValue || _camera == null) return;
+            var current = input.Trail.CurrentPosition;
+            var preview = input.IsAlive && input.IsPressed && _camera != null ? input.PreviewTarget : null;
+            var left = !_gait.RightNext && preview.HasValue ? preview.Value : current;
+            var right = _gait.RightNext && preview.HasValue ? preview.Value : current;
+            _left.gameObject.SetActive(input.IsAlive && BootGait.CanPrint(input.Grid, left));
+            _right.gameObject.SetActive(input.IsAlive && BootGait.CanPrint(input.Grid, right));
+            if (!preview.HasValue) return;
             var ray = _camera.ScreenPointToRay(input.CurrentScreenPosition);
             if (new Plane(Vector3.up, center).Raycast(ray, out var distance))
                 (_gait.RightNext ? _right : _left).position = ray.GetPoint(distance);

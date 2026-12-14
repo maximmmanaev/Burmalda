@@ -5,6 +5,30 @@ namespace Burmalda.DebugVisuals.Tests
 {
     public class EmberTests
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public void InPlaceRevivalLeavesNoPrintsOnLava(bool collapse)
+        {
+            var grid = new Core.TunnelGrid(5);
+            var trail = new Movement.GridTraceTrail(grid, new Core.GridCoordinate(0, 2));
+            var decay = new Decay.TrailDecaySystem(grid, trail);
+            using var run = new RunLifecycle.RunState(grid, trail, decay, () => 6);
+            var target = new Core.GridCoordinate(1, 2);
+            var tile = grid.GetOrCreateTile(target);
+            if (!collapse) tile.MarkLethalTrap(Core.LethalTrapType.Lava);
+            Assert.IsTrue(trail.TryAdvanceTo(target));
+            if (collapse) decay.Tick(1000f);
+            Assert.IsTrue(run.IsAwaitingFate);
+            Assert.IsTrue(run.RollFate());
+            Assert.AreEqual(target, trail.CurrentPosition);
+            Assert.IsTrue(run.IsAlive);
+            Assert.IsFalse(BootGait.CanPrint(grid, target));
+            var safe = new Core.GridCoordinate(2, 2);
+            grid.GetOrCreateTile(safe);
+            Assert.IsTrue(trail.TryAdvanceTo(safe));
+            Assert.IsTrue(BootGait.CanPrint(grid, trail.CurrentPosition));
+        }
+
         [Test]
         public void PreviewAlternatesOnlyAfterMovementIncludingReturn()
         {

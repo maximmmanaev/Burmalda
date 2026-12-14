@@ -81,10 +81,21 @@ namespace Burmalda.DebugVisuals
             audio.playOnAwake = false;
             var entrance = ProceduralSfx.Beat(0);
 
+            void Chime() => ExpeditionAudio.Play(ExpeditionAudio.Beat, audio, entrance);
+            var test = HudUiPrimitives.EmberPanel(root, "Sound check");
+            test.rectTransform.anchorMin = test.rectTransform.anchorMax = new Vector2(.5f, .046f);
+            test.rectTransform.anchoredPosition = Vector2.zero;
+            test.rectTransform.sizeDelta = new Vector2(320, 96);
+            test.raycastTarget = true;
+            var listen = test.gameObject.AddComponent<Button>();
+            listen.targetGraphic = test;
+            listen.onClick.AddListener(Chime);
+            Label(test.transform, "Test sound", 37, Vector2.zero, 310, 92, new Color32(255, 222, 154, 255));
+
             void Enter()
             {
                 if (!GameplayGate.CanEnter || !root.gameObject.activeSelf) return;
-                audio.PlayOneShot(entrance);
+                Chime();
                 GameplayGate.SetCamp(false);
                 root.gameObject.SetActive(false);
             }
