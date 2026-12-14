@@ -79,11 +79,12 @@ namespace Burmalda.DebugVisuals
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             var audio = gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
+            var entrance = ProceduralSfx.Beat(0);
 
             void Enter()
             {
                 if (!GameplayGate.CanEnter || !root.gameObject.activeSelf) return;
-                audio.PlayOneShot(ProceduralSfx.Beat(0));
+                audio.PlayOneShot(entrance);
                 GameplayGate.SetCamp(false);
                 root.gameObject.SetActive(false);
             }

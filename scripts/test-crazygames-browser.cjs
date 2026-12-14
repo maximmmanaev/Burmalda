@@ -109,7 +109,30 @@ async function run() {
 
         await page.waitForTimeout(900);
         await shot('steady');
-        for(const y of [.66-.14*aspect,.57,.53,.58]) await tap(y);
+        if (record) {
+          const session = await context.newCDPSession(page);
+          async function touch(type, y) {
+            const point = {x:box.x+box.width*.5,y:box.y+box.height*y};
+            await session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[point]});
+            await page.waitForTimeout(300);
+          }
+          await touch('touchStart',.66);
+          await touch('touchMove',.66-.14*aspect);
+          await shot('right');
+          await touch('touchMove',.66);
+          await touch('touchEnd',.66);
+          await shot('cancel');
+          await tap(.66-.14*aspect);
+          await page.waitForTimeout(500);
+          await touch('touchStart',.66-.14*aspect);
+          await shot('left');
+          await touch('touchEnd',.66-.14*aspect);
+          await tap(.53);
+          await tap(.58);
+          await session.detach();
+        } else {
+          for(const y of [.66-.14*aspect,.57,.53,.58]) await tap(y);
+        }
         await shot('moved');
         if(record) {
           const end=Date.now()+13000;

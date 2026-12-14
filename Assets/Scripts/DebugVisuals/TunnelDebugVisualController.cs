@@ -51,6 +51,11 @@ namespace Burmalda.DebugVisuals
         private GridTraceInputController _input;
         private TunnelDebugVisual _visual;
 
+#if BURMALDA_CRAZYGAMES_BASIC
+        private BootPrints _prints;
+        private void LateUpdate() => _prints?.Place(_input);
+#endif
+
         private void OnDisable()
         {
             if (_input != null) _input.RunStarted -= HandleRunStarted;
@@ -95,10 +100,17 @@ namespace Burmalda.DebugVisuals
             DisposeVisual();
             if (_input == null || _input.Grid == null || _input.Trail == null) return;
             _visual = new TunnelDebugVisual(_input.Grid, _input.Trail, _input.Projection, transform);
+#if BURMALDA_CRAZYGAMES_BASIC
+            _prints = new BootPrints(_input, transform);
+#endif
         }
 
         private void DisposeVisual()
         {
+#if BURMALDA_CRAZYGAMES_BASIC
+            _prints?.Dispose();
+            _prints = null;
+#endif
             _visual?.Dispose();
             _visual = null;
         }

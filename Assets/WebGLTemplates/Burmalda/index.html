@@ -35,7 +35,8 @@
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         // The debug HUD uses fixed pixel hit areas in Unity's render target.
-        const scale = Math.max(window.devicePixelRatio || 1, 720 / rect.width);
+        const preferred = Math.max(window.devicePixelRatio || 1, 720 / rect.width);
+        const scale = document.documentElement.lang === 'en' ? Math.min(810 / rect.width, preferred) : preferred;
         const width = Math.round(rect.width * scale);
         const height = Math.round(rect.height * scale);
         if (canvas.width !== width) canvas.width = width;

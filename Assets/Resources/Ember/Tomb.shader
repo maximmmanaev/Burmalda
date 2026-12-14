@@ -67,6 +67,27 @@ Shader "Burmalda/Ember/Tomb"
             }
             half4 frag(Varyings i):SV_Target
             {
+                if (_Mode>=7)
+                {
+                    // A separate heel, inset instep and three chevrons in the forefoot.
+                    float y=i.local.y;
+                    float x=i.local.x*(_Mode==8 ? 1 : -1);
+                    float2 sole=float2(x+.048,y-.16);
+                    float toe=length(sole*float2(2.42,3.55))-1;
+                    float waist=smoothstep(.02,.21,.17-y);
+                    toe=max(toe,(-y-.104)*6);
+                    toe=max(toe,(-x-.46+waist*.19)*3);
+                    float2 h=abs(float2(x-.035,y+.326))-float2(.21,.065);
+                    float heel=(length(max(h,0))-.075)*4;
+                    float dist=min(toe,heel);
+                    clip(.16-dist);
+                    float tread=abs(frac((y-.085*abs(x))*7.7)-.5);
+                    float grooves=(1-smoothstep(.085,.18,tread))*step(-.06,y)*step(y,.31);
+                    grooves=max(grooves,1-smoothstep(.012,.023,abs(y+.326)));
+                    float3 leather=lerp(float3(.028,.009,.006),float3(.56,.27,.078),grooves*.83);
+                    float3 dust=lerp(leather,float3(1.0,.62,.18),smoothstep(-.08,.055,dist));
+                    return half4(dust,1);
+                }
                 float3 p=i.world;
                 float3 n=normalize(i.normal);
                 float2 uv=i.local.xz+.5;
@@ -88,22 +109,8 @@ Shader "Burmalda/Ember/Tomb"
                     col*=lerp(.13,1,saturate(1+i.local.y*17))*(.25+.75*saturate(n.y));
                     if(_Mode==1)
                     {
-                        // Mirrored leather boots with a staggered stance, brass cuffs and toe caps.
-                        float y=i.local.z+.045*sign(i.local.x);
-                        float x=abs(i.local.x)-.158-.15*y;
-                        float2 d=abs(float2(x,y)) - float2(.038,.197);
-                        float dist=length(max(d,0))-.102;
                         float rim=exp(-abs(edge-.454)*57);
-                        float3 gold=float3(1,.48,.065);
-                        col+=gold*(rim+.095);
-                        col=lerp(col,gold*1.6,1-smoothstep(.011,.037,dist));
-                        float3 boot=float3(.052,.015,.008);
-                        float toe=smoothstep(.064,.091,y);
-                        boot+=float3(.23,.071,.016)*toe*saturate(1-abs(x+.025)*7);
-                        float cuff=1-smoothstep(.027,.041,abs(y+.14));
-                        float lace=1-smoothstep(.009,.021,abs(abs(y+.01)-.04));
-                        boot+=gold*(cuff+.48*lace)*saturate((-dist-.01)*50);
-                        col=lerp(col,boot,1-smoothstep(-.012,.011,dist));
+                        col+=float3(1,.48,.065)*(rim+.065);
                     }
                     if(_Mode==2)
                     {

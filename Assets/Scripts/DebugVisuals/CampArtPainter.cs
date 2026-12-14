@@ -202,7 +202,7 @@ namespace Burmalda.DebugVisuals
                 var env = Mathf.SmoothStep(0, 1, i / (.008f * rate)) * Mathf.Exp(-5f * t) * (1f - t);
                 var tone = Mathf.Sin(phase) + .42f * Mathf.Sin(phase * 1.5f)
                     + .24f * Mathf.Sin(phase * 3.01f) * Mathf.Exp(-12f * t);
-                samples[i] = tone * env * (.075f + .005f * key);
+                samples[i] = tone * env * (.21f + .01f * key);
             }
 
             clip = AudioClip.Create("beat" + key, samples.Length, 1, rate, false);

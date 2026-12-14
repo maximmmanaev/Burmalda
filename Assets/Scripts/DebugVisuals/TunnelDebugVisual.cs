@@ -107,6 +107,7 @@ namespace Burmalda.DebugVisuals
         private readonly Material _templateMaterial;
 #if BURMALDA_CRAZYGAMES_BASIC
         private readonly Dictionary<GridCoordinate, GameObject> _gems = new Dictionary<GridCoordinate, GameObject>();
+        private readonly HashSet<GridCoordinate> _cleanFloors = new HashSet<GridCoordinate>();
         private static readonly int ModeId = Shader.PropertyToID("_Mode");
 #endif
         private readonly TombEnvironmentCatalog _environmentCatalog;
@@ -804,10 +805,18 @@ namespace Burmalda.DebugVisuals
         /// </summary>
         private TileArtKind ApplyVisual(GameObject tileObject, GridCoordinate coordinate, TileVisualState state)
         {
+            var kind = TileArtKindResolver.Resolve(state);
+#if BURMALDA_CRAZYGAMES_BASIC
+            // Fresh slabs have a fixed transform and mesh until the first damage.
+            if (kind == TileArtKind.Fresh && state.DecayProgress01 <= 0f)
+            {
+                if (!_cleanFloors.Add(coordinate)) return kind;
+            }
+            else _cleanFloors.Remove(coordinate);
+#endif
             var renderer = tileObject.GetComponent<Renderer>();
             if (renderer == null) return TileArtKind.None;
 
-            var kind = TileArtKindResolver.Resolve(state);
             Texture2D texture;
             if (kind == TileArtKind.Fresh && _artCatalog != null)
             {

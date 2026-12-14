@@ -52,6 +52,13 @@ namespace Burmalda.DebugVisuals
         private AudioSource _audioSource;
         private AudioClip _clickClip;
 
+#if BURMALDA_CRAZYGAMES_BASIC
+        private void Start()
+        {
+            _audioSource = gameObject.AddComponent<AudioSource>();
+            _clickClip = BuildClickClip();
+        }
+#endif
         private void Update()
         {
             if (_input == null) _input = FindFirstObjectByType<GridTraceInputController>();
@@ -130,7 +137,7 @@ namespace Burmalda.DebugVisuals
 
                 var envelope = Mathf.SmoothStep(0, 1, t * 20) * Mathf.Pow(1f - t, 3f);
                 var wood = Mathf.Sin(2 * Mathf.PI * t * (26 - 5 * t));
-                samples[i] = (.064f * wood + filteredNoise * .07f) * envelope;
+                samples[i] = (.17f * wood + .077f * Mathf.Sin(2 * Mathf.PI * t * 52) + filteredNoise * .13f) * envelope;
             }
 
             clip.SetData(samples, 0);

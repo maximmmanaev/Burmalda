@@ -139,7 +139,7 @@ namespace Burmalda.DebugVisuals
                 var grain = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(grainPhase));
 
                 var envelope = Mathf.Sin(Mathf.PI * t); // плавный подъём-спад — без щелчка на границах клипа
-                samples[i] = filteredNoise * grain * envelope * .17f;
+                samples[i] = filteredNoise * grain * envelope * .29f;
             }
 
             clip.SetData(samples, 0);

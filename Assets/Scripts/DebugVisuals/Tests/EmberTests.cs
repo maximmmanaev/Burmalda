@@ -6,6 +6,24 @@ namespace Burmalda.DebugVisuals.Tests
     public class EmberTests
     {
         [Test]
+        public void PreviewAlternatesOnlyAfterMovementIncludingReturn()
+        {
+            var start = new Core.GridCoordinate(0, 2);
+            var next = new Core.GridCoordinate(1, 2);
+            var trail = new Movement.GridTraceTrail(new Core.TunnelGrid(5), start);
+            using var gait = new BootGait(trail);
+            Assert.IsTrue(gait.RightNext);
+            Assert.IsFalse(trail.TryAdvanceTo(start));
+            Assert.IsTrue(gait.RightNext);
+            Assert.IsTrue(trail.TryAdvanceTo(next));
+            Assert.IsFalse(gait.RightNext);
+            Assert.IsTrue(trail.TryAdvanceTo(start));
+            Assert.IsTrue(gait.RightNext);
+            using var fresh = new BootGait(new Movement.GridTraceTrail(new Core.TunnelGrid(5), start));
+            Assert.IsTrue(fresh.RightNext);
+        }
+
+        [Test]
         public void CampDoesNotReleasePlatformPause()
         {
             var scale = Time.timeScale;
@@ -34,8 +52,8 @@ namespace Burmalda.DebugVisuals.Tests
             Assert.IsTrue(clip.GetData(samples, 0));
             Assert.AreEqual(0, samples[0], .0001f);
             Assert.AreEqual(0, samples[samples.Length - 1], .0001f);
-            Assert.That(Mathf.Max(samples), Is.InRange(.02f, .16f));
-            Assert.GreaterOrEqual(Mathf.Min(samples), -.16f);
+            Assert.That(Mathf.Max(samples), Is.InRange(.13f, .36f));
+            Assert.GreaterOrEqual(Mathf.Min(samples), -.36f);
         }
 
         [Test]

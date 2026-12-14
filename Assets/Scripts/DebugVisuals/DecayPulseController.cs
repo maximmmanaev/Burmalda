@@ -132,7 +132,7 @@ namespace Burmalda.DebugVisuals
                 var t = i / (float)sampleCount;
                 phase += 2f * Mathf.PI * FrequencyHz / SampleRate;
                 var envelope = Mathf.SmoothStep(0, 1, t * 10) * (1f - t);
-                samples[i] = Mathf.Sin(phase) * envelope * .087f;
+                samples[i] = Mathf.Sin(phase) * envelope * .155f;
             }
 
             clip.SetData(samples, 0);
