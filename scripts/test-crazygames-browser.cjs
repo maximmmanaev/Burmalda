@@ -99,13 +99,17 @@ async function run() {
           });
           recorder.start();
         });
-        await tap(.95);
-        for(const y of [.54,.49,.42,.46]) await tap(y);
+        // Project the first tile at the entrance, then follow the camera anchor.
+        const aspect=box.width/box.height;
+        await tap(.5+.393*aspect);
+        await page.waitForTimeout(900);
+        await shot('steady');
+        for(const y of [.66-.14*aspect,.57,.53,.58]) await tap(y);
         await shot('moved');
         if(record) {
           const end=Date.now()+13000;
           while(Date.now()<end) {
-            for(const y of [.53,.47,.40]) await tap(y);
+            for(const y of [.58,.54,.51]) await tap(y);
             // Exercise the roll and restart hit areas when a run ends.
             await tap(.5+.31*box.width/box.height,.28);
             await page.waitForTimeout(600);

@@ -105,6 +105,10 @@ namespace Burmalda.DebugVisuals
         private readonly Transform _parent;
         private readonly Dictionary<GridCoordinate, GameObject> _tileObjects = new Dictionary<GridCoordinate, GameObject>();
         private readonly Material _templateMaterial;
+#if BURMALDA_CRAZYGAMES_BASIC
+        private readonly Dictionary<GridCoordinate, GameObject> _gems = new Dictionary<GridCoordinate, GameObject>();
+        private static readonly int ModeId = Shader.PropertyToID("_Mode");
+#endif
         private readonly TombEnvironmentCatalog _environmentCatalog;
         // Issue "Завести арт в игру": может быть null (ассет ещё не создан
         // Editor-скриптом/удалён) — в этом случае ApplyVisual падает
@@ -402,7 +406,9 @@ namespace Burmalda.DebugVisuals
                 // те же вызовы, объединённое условие, а не отдельная копия
                 // веток ниже под IsBombCollapsed.
                 var isDestroyedOrCollapsed = state.IsDestroyed || state.IsBombCollapsed;
+#if !BURMALDA_CRAZYGAMES_BASIC
                 UpdateFloorMesh(tileObject, coordinate, isDestroyedOrCollapsed);
+#endif
                 var kind = ApplyVisual(tileObject, coordinate, state);
                 UpdateCrackOverlay(coordinate, kind, state);
                 UpdateGateDirectionHint(coordinate, tileObject, tile);
@@ -815,6 +821,45 @@ namespace Burmalda.DebugVisuals
             }
 
             _propertyBlock.Clear();
+#if BURMALDA_CRAZYGAMES_BASIC
+            if (kind == TileArtKind.ManaSource)
+            {
+                if (!_gems.ContainsKey(coordinate))
+                    _gems.Add(coordinate, EmberKit.Place(tileObject.transform, "Mana", tileObject.transform.position));
+            }
+            else if (_gems.TryGetValue(coordinate, out var gem))
+            {
+                _gems.Remove(coordinate);
+                DestroySafely(gem);
+            }
+
+            var filter = tileObject.GetComponent<MeshFilter>();
+            if (EmberKit.IsStone(kind) || (kind == TileArtKind.TriggerSignature && texture != null))
+            {
+                int seed = coordinate.Row * 37 + coordinate.Column * 13 + coordinate.Row * coordinate.Column;
+                var mesh = EmberKit.Floor(state.DecayProgress01, seed % 5 == 0);
+                if (filter.sharedMesh != mesh) filter.sharedMesh = mesh;
+                if (renderer.sharedMaterial != EmberKit.Stone) renderer.sharedMaterial = EmberKit.Stone;
+                if (!_collapseElapsedSeconds.ContainsKey(coordinate))
+                    tileObject.transform.localRotation = kind == TileArtKind.Fresh ? Quaternion.Euler(0, (seed % 4) * 90, 0) : Quaternion.identity;
+                float mode = kind switch
+                {
+                    TileArtKind.CurrentPosition => 1,
+                    TileArtKind.Lava => 2,
+                    TileArtKind.ManaSource => 3,
+                    TileArtKind.Blocked => 4,
+                    TileArtKind.TriggerSignature => 5,
+                    TileArtKind.Destroyed or TileArtKind.BombHole => 6,
+                    _ => 0
+                };
+                _propertyBlock.SetFloat(ModeId, mode);
+                if (texture != null && (mode == 1 || mode == 2 || mode == 5)) _propertyBlock.SetTexture(BaseMapId, texture);
+                renderer.SetPropertyBlock(_propertyBlock);
+                return kind;
+            }
+            UpdateFloorMesh(tileObject, coordinate, false);
+            if (renderer.sharedMaterial != _templateMaterial) renderer.sharedMaterial = _templateMaterial;
+#endif
             if (texture != null)
             {
                 // _BaseMap/_MainTex и _BaseColor/_Color выставлены ОБА —
@@ -1034,6 +1079,12 @@ namespace Burmalda.DebugVisuals
 
         private GameObject CreateBlockedObstruction(GridCoordinate coordinate, Vector3 tileWorldPosition)
         {
+#if BURMALDA_CRAZYGAMES_BASIC
+            var seal = EmberKit.Place(_parent, "Seal", tileWorldPosition);
+            float height = .78f + .11f * ((coordinate.Row + coordinate.Column * 2) % 3);
+            seal.transform.localScale = new Vector3(1, height, 1);
+            return seal;
+#else
             var obstruction = new GameObject($"DebugBlockedObstruction {coordinate}");
             obstruction.transform.SetParent(_parent, worldPositionStays: false);
             obstruction.transform.position = tileWorldPosition + Vector3.up * (FloorSurfaceHeight + BlockedObstructionHeight * 0.5f);
@@ -1055,6 +1106,7 @@ namespace Burmalda.DebugVisuals
             // попадать только в BoxCollider самой плиты, не в булыжник поверх.
 
             return obstruction;
+#endif
         }
 
         // Тот же приём, что GetOverlayQuadMesh — берём готовый Cube.fbx
@@ -1091,6 +1143,20 @@ namespace Burmalda.DebugVisuals
             var centerZ = (row + 0.5f) * tileSize;
             var thickness = WallThicknessShare * tileSize;
 
+#if BURMALDA_CRAZYGAMES_BASIC
+            if (row == 0)
+            {
+                _wallObjects.Add(EmberKit.Place(_parent, "Stairs", Vector3.zero));
+                for (int entrance = -5; entrance < 0; entrance++) CreateWallSegmentsForRow(entrance);
+            }
+            string module = (row + 4) % 4 == 2 ? "Sconce" : "Wall";
+            foreach (int side in new[] { -1, 1 })
+            {
+                var position = new Vector3(side * (halfWidth + .56f), 0, centerZ);
+                var wall = EmberKit.Place(_parent, module, position, 90 * side);
+                _wallObjects.Add(wall);
+            }
+#else
             if (_environmentCatalog?.WallStraight != null)
             {
                 _wallObjects.Add(CreateStructureMesh(
@@ -1116,6 +1182,7 @@ namespace Burmalda.DebugVisuals
                 $"DebugWallRight row{row}",
                 new Vector3(halfWidth, WallHeight * 0.5f, centerZ),
                 new Vector3(thickness, WallHeight, tileSize)));
+#endif
         }
 
         private GameObject CreateStructureMesh(string name, Mesh mesh, Vector3 position, Quaternion rotation, Vector3 scale)

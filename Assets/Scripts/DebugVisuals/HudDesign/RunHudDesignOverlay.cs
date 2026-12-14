@@ -282,9 +282,9 @@ namespace Burmalda.DebugVisuals.HudDesign
                 new Color32(198, 142, 73, 220), 2, 20);
             hint.raycastTarget = false;
             var box = hint.rectTransform;
-            box.anchorMin = box.anchorMax = new Vector2(.5f, .8f);
-            box.sizeDelta = new Vector2(510, 68);
-            _firstSteps = HudUiPrimitives.CreateLabel(box, "Instruction", "", 29, BurmaldaHudPalette.TextPrimary,
+            box.anchorMin = box.anchorMax = new Vector2(.5f, .879f);
+            box.sizeDelta = new Vector2(476, 62);
+            _firstSteps = HudUiPrimitives.CreateLabel(box, "Instruction", "", 27, BurmaldaHudPalette.TextPrimary,
                 true, TextAnchor.MiddleCenter);
             _firstSteps.raycastTarget = false;
             _firstSteps.rectTransform.sizeDelta = box.sizeDelta;

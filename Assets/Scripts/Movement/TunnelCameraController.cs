@@ -184,7 +184,15 @@ namespace Burmalda.Movement
             // перезатёрты явно здесь. .unity трогать нельзя
             // (forbidden-actions.md), поэтому код — источник истины.
             _introPitchDegrees = TunnelCameraFollow.DefaultIntroPitchDegrees;
+#if BURMALDA_CRAZYGAMES_BASIC
+            _heightOffset.y = 9.2f;
+            _introPitchDegrees = 65f;
+            _pitchDegrees = 60f;
+            _anchorViewportY = .34f;
+            _introHeightOffsetZ = 1.6f;
+#else
             _introHeightOffsetZ = TunnelCameraFollow.DefaultIntroHeightOffsetZ;
+#endif
         }
 
         private void OnDisable()
@@ -274,6 +282,12 @@ namespace Burmalda.Movement
                 var desiredHorizontalFovDeg = TunnelCameraFraming.ComputeDesiredHorizontalFovDegrees(
                     _heightOffset.y, groundDistanceToRow, _follow.CurrentPitchDegrees, _input.Projection.TileSize);
 
+#if BURMALDA_CRAZYGAMES_BASIC
+                // Leave room for both colonnades at the player row.
+                desiredHorizontalFovDeg = 2f * Mathf.Atan(Mathf.Tan(desiredHorizontalFovDeg * Mathf.Deg2Rad * .5f) * 1.5f) * Mathf.Rad2Deg;
+                _camera.clearFlags = CameraClearFlags.SolidColor;
+                _camera.backgroundColor = new Color(.038f,.021f,.046f);
+#endif
                 var aspect = (float)Screen.width / Screen.height;
                 var vFov = TunnelCameraFraming.ComputeVerticalFovDegrees(desiredHorizontalFovDeg, aspect);
                 _camera.fieldOfView = vFov;
