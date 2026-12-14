@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using Burmalda.Artifacts;
 using UnityEngine;
 
@@ -20,22 +21,22 @@ namespace Burmalda.DebugVisuals
         /// <summary>Пиктограмма типа (временная, буква в круге до финального арта): А — Амулет, Т — Талисман, Р — Руна.</summary>
         public static string KindGlyph(ArtifactCategory category) => category switch
         {
-            ArtifactCategory.Amulet => "А",
-            ArtifactCategory.Talisman => "Т",
-            _ => "Р",
+            ArtifactCategory.Amulet => GameText.Choose("A", "А"),
+            ArtifactCategory.Talisman => GameText.Choose("T", "Т"),
+            _ => GameText.Choose("R", "Р"),
         };
 
         public static string KindName(ArtifactCategory category) => category switch
         {
-            ArtifactCategory.Amulet => "Амулет",
-            ArtifactCategory.Talisman => "Талисман",
-            _ => "Руна",
+            ArtifactCategory.Amulet => GameText.Choose("Amulet", "Амулет"),
+            ArtifactCategory.Talisman => GameText.Choose("Talisman", "Талисман"),
+            _ => GameText.Choose("Rune", "Руна"),
         };
 
-        public static string Title(int optionCount) => optionCount >= 3 ? "Выбери одну из трёх" : "Выбери одну из двух";
+        public static string Title(int optionCount) => optionCount >= 3 ? GameText.Choose("Choose one of three", "Выбери одну из трёх") : GameText.Choose("Choose one of two", "Выбери одну из двух");
 
-        public static string ReplaceTitle(ArtifactCategory category) => $"Слоты заполнены — что заменить? ({KindName(category)})";
+        public static string ReplaceTitle(ArtifactCategory category) => (GameText.English ? $"Slots full. Replace which {KindName(category)}?" : $"Слоты заполнены — что заменить? ({KindName(category)})");
 
-        public static string VaultMarker(int pendingExtraOptions) => pendingExtraOptions > 0 ? $"Тайник: +{pendingExtraOptions} вариант на Алтаре" : "";
+        public static string VaultMarker(int pendingExtraOptions) => pendingExtraOptions > 0 ? (GameText.English ? $"Cache: +{pendingExtraOptions} altar option" : $"Тайник: +{pendingExtraOptions} вариант на Алтаре") : "";
     }
 }

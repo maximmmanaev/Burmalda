@@ -17,6 +17,15 @@ UNITY="${UNITY_PATH:-/Applications/Unity/Hub/Editor/$VERSION/Unity.app/Contents/
 OUT="${BURMALDA_BUILD_DIR:-$HOME/.cache/burmalda-build}"
 LIMIT_BYTES=100000000
 BUILD_DIR="$ROOT/Builds/WebGL"
+METHOD=Burmalda.EditorTools.WebGLBuild.Build
+if [ "$#" -eq 1 ] && [ "$1" = crazygames ]; then
+  BUILD_DIR="$ROOT/Builds/CrazyGames"
+  METHOD=Burmalda.EditorTools.WebGLBuild.BuildCrazyGames
+  LIMIT_BYTES=50000000
+elif [ "$#" -ne 0 ]; then
+  echo "Usage: scripts/build-webgl.sh [crazygames]" >&2
+  exit 64
+fi
 
 if [ ! -x "$UNITY" ]; then
   echo "Не найден Unity $VERSION: $UNITY (можно задать UNITY_PATH)" >&2
@@ -44,7 +53,7 @@ rm -rf "$BUILD_DIR"
 echo "[webgl] сборка... лог: $log"
 start=$SECONDS
 "$UNITY" -batchmode -nographics -quit -projectPath "$ROOT" -buildTarget WebGL \
-  -executeMethod Burmalda.EditorTools.WebGLBuild.Build -logFile "$log"
+  -executeMethod "$METHOD" -logFile "$log"
 code=$?
 echo "[webgl] Unity завершился с кодом $code за $((SECONDS - start))с"
 
@@ -58,16 +67,19 @@ fi
 python3 - "$BUILD_DIR" "$LIMIT_BYTES" <<'PY'
 import os, sys, collections
 root, limit = sys.argv[1], int(sys.argv[2])
-by_ext = collections.Counter(); total = 0
+by_ext = collections.Counter(); total = 0; count = 0
 for d, _, files in os.walk(root):
     for f in files:
+        count += 1
         n = os.path.getsize(os.path.join(d, f)); total += n
         by_ext[os.path.splitext(f)[1] or "(без расширения)"] += n
 print(f"[webgl] размер: {total / 1e6:.1f} МБ ({total / 2**20:.1f} МиБ), лимит {limit / 1e6:.0f} МБ")
 for ext, n in by_ext.most_common():
     print(f"  {ext:<22} {n / 1e6:8.1f} МБ")
-sys.exit(1 if total > limit else 0)
+if limit == 50000000:
+    print(f"[CrazyGames Basic] {count}/1500 files; mobile homepage size target: {total}/20000000 bytes")
+sys.exit(1 if total > limit or (limit == 50000000 and count > 1500) else 0)
 PY
 rc=$?
-[ "$rc" -ne 0 ] && echo "[webgl] ПРЕВЫШЕН лимит Яндекс Игр" >&2
+[ "$rc" -ne 0 ] && echo "[webgl] Превышен лимит платформы" >&2
 exit "$rc"

@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using System;
 using Burmalda.RunModifiers;
 
@@ -31,12 +32,12 @@ namespace Burmalda.DebugVisuals
         public static Card Resolve(OmenId omenId) =>
             omenId switch
             {
-                OmenId.FragileVault => new Card("Хрупкий Свод", "порог распада плит −25%", "Кристаллы Маны ×1.5"),
-                OmenId.HuntingPath => new Card("Ловчая Тропа", "ловушек ×2", "—"),
-                OmenId.StingyAltar => new Card("Скупой Алтарь", "1 Алтарь перед Боссом вместо 2", "Реликвия гарантированно даёт Идола"),
-                OmenId.HungryBoss => new Card("Голодный Босс", "требуемая энергия Босса +30%", "Монеты ×2 при возврате в Лагерь"),
-                OmenId.BlindDescent => new Card("Слепой Спуск", "подвижные ловушки не подсвечиваются заранее", "+1 бесплатный реролл на каждом Алтаре"),
-                OmenId.RichVein => new Card("Богатая Жила", "требуемая энергия Босса +50%", "плиты-источники Маны ×2"),
+                OmenId.FragileVault => new Card(GameText.Choose("Fragile Vault", "Хрупкий Свод"), GameText.Choose("Tiles crumble 25% sooner", "порог распада плит −25%"), GameText.Choose("Mana crystals ×1.5", "Кристаллы Маны ×1.5")),
+                OmenId.HuntingPath => new Card(GameText.Choose("Trapper’s Trail", "Ловчая Тропа"), GameText.Choose("Twice as many traps", "ловушек ×2"), "—"),
+                OmenId.StingyAltar => new Card(GameText.Choose("Stingy Altar", "Скупой Алтарь"), GameText.Choose("One altar before the boss instead of two", "1 Алтарь перед Боссом вместо 2"), GameText.Choose("A relic guarantees an idol", "Реликвия гарантированно даёт Идола")),
+                OmenId.HungryBoss => new Card(GameText.Choose("Hungry Boss", "Голодный Босс"), GameText.Choose("Boss energy required +30%", "требуемая энергия Босса +30%"), GameText.Choose("Double coins on return to camp", "Монеты ×2 при возврате в Лагерь")),
+                OmenId.BlindDescent => new Card(GameText.Choose("Blind Descent", "Слепой Спуск"), GameText.Choose("Moving traps give no advance warning", "подвижные ловушки не подсвечиваются заранее"), GameText.Choose("One free reroll at each altar", "+1 бесплатный реролл на каждом Алтаре")),
+                OmenId.RichVein => new Card(GameText.Choose("Rich Vein", "Богатая Жила"), GameText.Choose("Boss energy required +50%", "требуемая энергия Босса +50%"), GameText.Choose("Twice as many mana springs", "плиты-источники Маны ×2")),
                 _ => throw new ArgumentOutOfRangeException(nameof(omenId), omenId, null)
             };
 

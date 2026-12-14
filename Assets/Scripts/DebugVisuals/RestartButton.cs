@@ -35,11 +35,12 @@ namespace Burmalda.DebugVisuals
         // отладочных кнопок, задача «рычаг и ворота невидимы, HUD
         // накладывается сам на себя»): ECO/TO CAMP стекуются под эту
         // кнопку по её реальному размеру, не по догадке.
-        private const float ButtonWidth = DebugPanelLayout.RestartButtonWidth;
         private const float ButtonHeight = DebugPanelLayout.RestartButtonHeight;
         private const float Margin = DebugPanelLayout.Margin;
 
+#if !BURMALDA_CRAZYGAMES_BASIC
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Bootstrap()
         {
             var host = new GameObject(nameof(RestartButton));
@@ -49,6 +50,15 @@ namespace Burmalda.DebugVisuals
 
         private GridTraceInputController _input;
 
+        private RectTransform _buttonRect;
+        private int _lastScreenWidth;
+
+        private void ResizeButton()
+        {
+            _lastScreenWidth = Screen.width;
+            _buttonRect.sizeDelta = new Vector2(DebugPanelLayout.RestartWidth(_lastScreenWidth), ButtonHeight);
+        }
+
         private void Start()
         {
             EnsureEventSystemExists();
@@ -57,6 +67,8 @@ namespace Burmalda.DebugVisuals
 
         private void Update()
         {
+            if (Screen.width != _lastScreenWidth) ResizeButton();
+
             // Ленивый поиск — как и другие Controller'ы в проекте, находит
             // GridTraceInputController независимо от порядка Awake между
             // разными компонентами сцены.
@@ -95,7 +107,8 @@ namespace Burmalda.DebugVisuals
             rect.anchorMin = new Vector2(1f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(1f, 1f);
-            rect.sizeDelta = new Vector2(ButtonWidth, ButtonHeight);
+            _buttonRect = rect;
+            ResizeButton();
             rect.anchoredPosition = new Vector2(-Margin, -Margin);
 
             var button = buttonHost.AddComponent<Button>();
@@ -114,6 +127,9 @@ namespace Burmalda.DebugVisuals
             text.text = "RESTART";
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); // встроенный шрифт — без арт-ассетов
             text.fontSize = 28;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 12;
+            text.resizeTextMaxSize = 28;
             text.fontStyle = FontStyle.Bold;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = Color.white;

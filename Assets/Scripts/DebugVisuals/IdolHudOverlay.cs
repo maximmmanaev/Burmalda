@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using Burmalda.Artifacts;
 using Burmalda.Bootstrap;
 using Burmalda.Camp;
@@ -54,7 +55,7 @@ namespace Burmalda.DebugVisuals
             rect.anchorMax = new Vector2(1f, fill);
             var pulse = _idol.Charge.IsFull ? 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f) : 0.55f;
             _barFill.color = new Color(1f, 0.82f, 0.25f, pulse);
-            if (_idol.Run != null && _idol.Run.IsTargeting) _hint.text = "Выбери цель";
+            if (_idol.Run != null && _idol.Run.IsTargeting) _hint.text = GameText.Choose("Choose a target", "Выбери цель");
         }
 
         private void BuildCanvas()
