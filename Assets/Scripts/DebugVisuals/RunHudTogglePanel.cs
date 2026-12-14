@@ -31,7 +31,6 @@ namespace Burmalda.DebugVisuals
         private const float PanelWidth = 360f;
         private const float Margin = DebugPanelLayout.Margin;
         private const float RowHeight = 90f;
-        private const float ButtonWidth = DebugPanelLayout.HudButtonWidth;
         private const float ButtonHeight = DebugPanelLayout.HudButtonHeight;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -45,10 +44,24 @@ namespace Burmalda.DebugVisuals
         private GameObject _panelRoot;
         private bool _expanded;
 
+        private RectTransform _buttonRect;
+        private int _lastScreenWidth;
+
+        private void ResizeButton()
+        {
+            _lastScreenWidth = Screen.width;
+            _buttonRect.sizeDelta = new Vector2(DebugPanelLayout.HudWidth(_lastScreenWidth), ButtonHeight);
+        }
+
         private void Start()
         {
             EnsureEventSystemExists();
             BuildUi();
+        }
+
+        private void Update()
+        {
+            if (Screen.width != _lastScreenWidth) ResizeButton();
         }
 
         private static void EnsureEventSystemExists()
@@ -88,7 +101,8 @@ namespace Burmalda.DebugVisuals
             rect.anchorMin = new Vector2(0.5f, 1f);
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(ButtonWidth, ButtonHeight);
+            _buttonRect = rect;
+            ResizeButton();
             rect.anchoredPosition = new Vector2(0f, -Margin);
 
             var button = host.AddComponent<Button>();
