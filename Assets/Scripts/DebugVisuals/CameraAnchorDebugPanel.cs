@@ -42,7 +42,9 @@ namespace Burmalda.DebugVisuals
         private const float RowHeight = 110f;
         private const float ToggleButtonSize = DebugPanelLayout.CamButtonSize;
 
+#if !BURMALDA_CRAZYGAMES_BASIC
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Bootstrap()
         {
             var host = new GameObject(nameof(CameraAnchorDebugPanel));

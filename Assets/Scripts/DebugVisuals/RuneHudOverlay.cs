@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using System.Collections.Generic;
 using Burmalda.Altar;
 using Burmalda.Artifacts;
@@ -138,7 +139,7 @@ namespace Burmalda.DebugVisuals
             var count = streak != null ? streak.Streak : 0;
             var glow = streak != null ? streak.Glow : 0f;
             _streakBadge.gameObject.SetActive(count >= 2);
-            _streakText.text = count >= 2 ? $"Серия {count}" : "";
+            _streakText.text = count >= 2 ? (GameText.English ? $"Streak {count}" : $"Серия {count}") : "";
             _streakBadge.color = new Color(0.25f + 0.6f * glow, 0.2f + 0.45f * glow, 0.05f, 0.55f + 0.35f * glow);
             _pathGlow.color = new Color(1f, 0.82f, 0.25f, glow * 0.55f); // подсветка пути растёт с серией
         }

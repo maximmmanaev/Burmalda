@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,17 +39,17 @@ namespace Burmalda.Artifacts
     {
         public static IReadOnlyList<CollectibleItem> All { get; } = new List<CollectibleItem>
         {
-            new CollectibleItem("idol-rush", "Рывок", CollectibleKind.Idol, RelicRarity.Rare),
-            new CollectibleItem("idol-shield", "Щит", CollectibleKind.Idol, RelicRarity.Rare),
-            new CollectibleItem("idol-breach", "Пробой", CollectibleKind.Idol, RelicRarity.Rare),
-            new CollectibleItem("idol-time", "Время", CollectibleKind.Idol, RelicRarity.Epic),
-            new CollectibleItem("idol-passage", "Переход", CollectibleKind.Idol, RelicRarity.Legendary),
+            new CollectibleItem("idol-rush", GameText.Choose("Dash", "Рывок"), CollectibleKind.Idol, RelicRarity.Rare),
+            new CollectibleItem("idol-shield", GameText.Choose("Shield", "Щит"), CollectibleKind.Idol, RelicRarity.Rare),
+            new CollectibleItem("idol-breach", GameText.Choose("Breach", "Пробой"), CollectibleKind.Idol, RelicRarity.Rare),
+            new CollectibleItem("idol-time", GameText.Choose("Time", "Время"), CollectibleKind.Idol, RelicRarity.Epic),
+            new CollectibleItem("idol-passage", GameText.Choose("Passage", "Переход"), CollectibleKind.Idol, RelicRarity.Legendary),
 
-            new CollectibleItem("totem-maang", "Маанг", CollectibleKind.Totem, RelicRarity.Rare),
-            new CollectibleItem("totem-amik", "Амик", CollectibleKind.Totem, RelicRarity.Rare),
-            new CollectibleItem("totem-waagosh", "Ваагош", CollectibleKind.Totem, RelicRarity.Rare),
-            new CollectibleItem("totem-waabizheshi", "Ваабижеши", CollectibleKind.Totem, RelicRarity.Epic),
-            new CollectibleItem("totem-migizi", "Мигизи", CollectibleKind.Totem, RelicRarity.Legendary),
+            new CollectibleItem("totem-maang", GameText.Choose("Maang", "Маанг"), CollectibleKind.Totem, RelicRarity.Rare),
+            new CollectibleItem("totem-amik", GameText.Choose("Amik", "Амик"), CollectibleKind.Totem, RelicRarity.Rare),
+            new CollectibleItem("totem-waagosh", GameText.Choose("Waagosh", "Ваагош"), CollectibleKind.Totem, RelicRarity.Rare),
+            new CollectibleItem("totem-waabizheshi", GameText.Choose("Waabizheshi", "Ваабижеши"), CollectibleKind.Totem, RelicRarity.Epic),
+            new CollectibleItem("totem-migizi", GameText.Choose("Migizi", "Мигизи"), CollectibleKind.Totem, RelicRarity.Legendary),
         };
 
         public static int PartsRequired(RelicRarity rarity) => rarity switch

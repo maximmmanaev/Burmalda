@@ -1,3 +1,4 @@
+using Burmalda.Core;
 using Burmalda.Movement;
 using Burmalda.RunLifecycle;
 using UnityEngine;
@@ -109,7 +110,7 @@ namespace Burmalda.DebugVisuals
         }
 
         private static string BuildMessage(string reason) =>
-            string.IsNullOrEmpty(reason) ? "ВЫ ПОГИБЛИ" : $"ВЫ ПОГИБЛИ\n{reason}";
+            string.IsNullOrEmpty(reason) ? GameText.Choose("YOU DIED", "ВЫ ПОГИБЛИ") : (GameText.English ? $"YOU DIED\n{reason}" : $"ВЫ ПОГИБЛИ\n{reason}");
 
         private static void EnsureEventSystemExists()
         {
@@ -160,7 +161,7 @@ namespace Burmalda.DebugVisuals
             _reasonText.fontStyle = FontStyle.Bold;
             _reasonText.alignment = TextAnchor.MiddleCenter;
             _reasonText.color = Color.white;
-            _reasonText.text = "ВЫ ПОГИБЛИ";
+            _reasonText.text = GameText.Choose("YOU DIED", "ВЫ ПОГИБЛИ");
 
             BuildPlayAgainButton(_overlayRoot.transform);
 
@@ -200,7 +201,7 @@ namespace Burmalda.DebugVisuals
             textRect.offsetMax = Vector2.zero;
 
             var text = textHost.AddComponent<Text>();
-            text.text = "ИГРАТЬ СНОВА";
+            text.text = GameText.Choose("PLAY AGAIN", "ИГРАТЬ СНОВА");
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = 38;
             text.fontStyle = FontStyle.Bold;

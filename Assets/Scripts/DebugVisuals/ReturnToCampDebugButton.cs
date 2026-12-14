@@ -84,8 +84,8 @@ namespace Burmalda.DebugVisuals
             panelRect.sizeDelta = new Vector2(ButtonWidth * 2f + Gap, ButtonHeight);
             panelRect.anchoredPosition = new Vector2(0f, BottomOffset);
 
-            BuildButton("Дальше", -(ButtonWidth + Gap) * 0.5f, HandleContinue);
-            BuildButton("Домой", (ButtonWidth + Gap) * 0.5f, HandleGoHome);
+            BuildButton(GameText.Choose("Continue", "Дальше"), -(ButtonWidth + Gap) * 0.5f, HandleContinue);
+            BuildButton(GameText.Choose("Return to camp", "Домой"), (ButtonWidth + Gap) * 0.5f, HandleGoHome);
             _panel.SetActive(false);
         }
 
