@@ -1,53 +1,30 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Burmalda.DebugVisuals.HudDesign
 {
-    // One die face, driven exclusively by the result already computed by RunState.
-    public sealed class EmberDie
+    // Face normals match the pips baked by Tools/Sculta/camp.py. The simulation owns both values.
+    public static class EmberDie
     {
-        private readonly GameObject[] _pips = new GameObject[9];
-        private readonly Text _unknown;
+        private static readonly Vector3[] Faces =
+            { Vector3.zero, Vector3.back, Vector3.up, Vector3.right, Vector3.left, Vector3.down, Vector3.forward };
 
-        public EmberDie(Transform parent, int side)
+        public static Quaternion Rotation(int value, int side, float t)
         {
-            var die = HudUiPrimitives.CreateRoundedPanel(parent, "FateDie", new Color32(255, 227, 175, 255),
-                new Color32(202, 130, 55, 255), 6, 28);
-            var rect = die.rectTransform;
-            rect.anchoredPosition = new Vector2(side * 108, 87);
-            rect.sizeDelta = new Vector2(158, 158);
-            rect.localRotation = Quaternion.Euler(0, 0, -side * 7);
-            var ink = new Color32(70, 32, 27, 255);
-            _unknown = HudUiPrimitives.CreateLabel(rect, "Unknown", "?", 100, ink, true, TextAnchor.MiddleCenter);
-            _unknown.rectTransform.sizeDelta = rect.sizeDelta;
-            for (int i = 0; i < _pips.Length; i++)
-            {
-                var pip = HudUiPrimitives.CreateRect(rect, "Pip");
-                pip.sizeDelta = new Vector2(26, 26);
-                pip.anchoredPosition = new Vector2(i % 3 - 1, 1 - i / 3) * 43;
-                var image = pip.gameObject.AddComponent<Image>();
-                image.sprite = HudUiPrimitives.BuildCircleSprite(ink);
-                image.raycastTarget = false;
-                _pips[i] = pip.gameObject;
-            }
-            Show(0);
+            var rest = Quaternion.Euler(-9, side * 8, -side * 7) * Quaternion.FromToRotation(Faces[value], Vector3.back);
+            float remaining = (1 - t) * (1 - t);
+            return Quaternion.Euler(720 * remaining, side * 540 * remaining, side * 360 * remaining) * rest;
         }
 
-        public void Show(int value)
+        public static float Lift(float t)
         {
-            _unknown.gameObject.SetActive(value == 0);
-            for (int i = 0; i < _pips.Length; i++)
-            {
-                bool visible = i switch
-                {
-                    4 => value % 2 == 1,
-                    0 or 8 => value >= 2,
-                    2 or 6 => value >= 4,
-                    3 or 5 => value == 6,
-                    _ => false
-                };
-                _pips[i].SetActive(visible);
-            }
+            if (t < .62f) return .48f * Mathf.Sin(Mathf.PI * t / .62f);
+            return .12f * Mathf.Abs(Mathf.Sin(Mathf.PI * (t - .62f) / .38f));
+        }
+
+        internal static void Pose(Transform die, int value, int side, float t)
+        {
+            die.localRotation = Rotation(value, side, t);
+            die.localPosition = new Vector3(side * (.86f + Lift(t) * .28f), Lift(t) - .18f, 0);
         }
     }
 }

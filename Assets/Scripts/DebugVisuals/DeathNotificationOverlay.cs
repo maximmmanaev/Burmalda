@@ -150,11 +150,9 @@ namespace Burmalda.DebugVisuals
             // обязано читаться даже если открыта дебаг-панель.
             canvas.sortingOrder = 1000;
             var scaler = canvasHost.AddComponent<CanvasScaler>();
-#if BURMALDA_CRAZYGAMES_BASIC
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1000f, 1400f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-#endif
             canvasHost.AddComponent<GraphicRaycaster>();
 
             _overlayRoot = new GameObject("Overlay");
@@ -192,19 +190,10 @@ namespace Burmalda.DebugVisuals
 
         private void BuildPlayAgainButton(Transform parent)
         {
-#if BURMALDA_CRAZYGAMES_BASIC
             var image = HudDesign.HudUiPrimitives.EmberPanel(parent, "PlayAgainButton", true);
             var buttonHost = image.gameObject;
             _reasonText.color = new Color32(255, 220, 158, 255);
             _reasonText.fontSize = 55;
-#else
-            var buttonHost = new GameObject("PlayAgainButton");
-            buttonHost.transform.SetParent(parent, worldPositionStays: false);
-
-            var image = buttonHost.AddComponent<Image>();
-            image.color = new Color(0.85f, 0.15f, 0.1f, 0.95f); // тревожный красный — отличим от нейтральной RestartButton
-
-#endif
             var rect = buttonHost.GetComponent<RectTransform>();
             // Фиксированная точка ниже центра экрана (не привязана к
             // высоте _reasonText — та растёт с длиной причины смерти) —

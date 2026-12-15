@@ -63,10 +63,8 @@ namespace Burmalda.DebugVisuals
             ExpeditionAudio.Play(ExpeditionAudio.Wall, _wallAudio, clip, .8f);
         }
 
-#if BURMALDA_CRAZYGAMES_BASIC
         private BootPrints _prints;
         private void LateUpdate() => _prints?.Place(_input);
-#endif
 
         private void OnDisable()
         {
@@ -113,17 +111,13 @@ namespace Burmalda.DebugVisuals
             if (_input == null || _input.Grid == null || _input.Trail == null) return;
             _visual = new TunnelDebugVisual(_input.Grid, _input.Trail, _input.Projection, transform);
             _visual.WallBroken += OnWallBroken;
-#if BURMALDA_CRAZYGAMES_BASIC
             _prints = new BootPrints(_input, transform);
-#endif
         }
 
         private void DisposeVisual()
         {
-#if BURMALDA_CRAZYGAMES_BASIC
             _prints?.Dispose();
             _prints = null;
-#endif
             if (_visual != null) _visual.WallBroken -= OnWallBroken;
             _visual?.Dispose();
             _visual = null;

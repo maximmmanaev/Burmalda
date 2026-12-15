@@ -472,8 +472,11 @@ namespace Burmalda.IntegrationTests
             Assert.AreEqual(coins + result.Value.TotalCoins, _bootstrap.Currency.Coins.Balance);
             Assert.AreEqual(0, _bootstrap.Currency.RunManaCrystals.Total);
             Assert.AreEqual(2, _bootstrap.Camp.Camp.UnopenedSarcophagi.Count);
-            Assert.AreEqual(GodTable.ForYarus(1).God, _bootstrap.Camp.Camp.UnopenedSarcophagi[0].God);
-            Assert.AreEqual(GodTable.ForYarus(2).God, _bootstrap.Camp.Camp.UnopenedSarcophagi[1].God);
+            // §22.3: random rarities may reverse the order in which the sarcophagi were collected.
+            var queue = _bootstrap.Camp.Camp.UnopenedSarcophagi;
+            CollectionAssert.AreEquivalent(new[] { GodTable.ForYarus(1).God, GodTable.ForYarus(2).God },
+                queue.Select(s => s.God));
+            CollectionAssert.AreEqual(queue.OrderBy(s => s.Rarity).ThenBy(s => s.Rank), queue);
             Assert.AreEqual(2, _bootstrap.Sanctuary.DepthRecord.BestTier);
             Assert.IsFalse(_input.IsAlive);
 

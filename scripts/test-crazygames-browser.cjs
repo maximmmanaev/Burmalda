@@ -128,6 +128,11 @@ async function run() {
 
         await page.waitForTimeout(900);
         await shot('steady');
+        // Anchored at the top right of a 1080 × 1920 expanding canvas.
+        await tap(236 * Math.min(aspect / 1080, 1 / 1920), .917);
+        await shot('paused');
+        await tap(.5);
+        await shot('resumed');
         if (record) {
           const session = await context.newCDPSession(page);
           async function touch(type, y) {
@@ -158,7 +163,7 @@ async function run() {
           while(Date.now()<end) {
             for(const y of [.58,.54,.51]) await tap(y);
             // Exercise the roll and restart hit areas when a run ends.
-            await tap(.5+.31*box.width/box.height,.28);
+            await tap(.5+.425*aspect,.284);
             await page.waitForTimeout(600);
             await tap(.75);
           }

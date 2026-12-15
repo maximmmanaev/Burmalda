@@ -17,7 +17,8 @@ namespace Burmalda.DebugVisuals
         public static Mesh Get(string name)
         {
             if (Meshes.TryGetValue(name, out var cached) && cached != null) return cached;
-            using var file = new MemoryStream(Resources.Load<TextAsset>("Ember/Kit").bytes);
+            bool camp = name is "Die" or "Gateway" or "Plinth" or "Idol" or "Totem" or "Brazier";
+            using var file = new MemoryStream(Resources.Load<TextAsset>(camp ? "Ember/CampKit" : "Ember/Kit").bytes);
             using var data = new BinaryReader(file);
             while (file.Position < file.Length)
             {

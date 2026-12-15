@@ -46,7 +46,6 @@ namespace Burmalda.Platform
         private void ApplyToUnity(bool paused)
         {
             GameplayGate.SetPlatformPaused(paused);
-            AudioListener.pause = paused;
         }
     }
 }

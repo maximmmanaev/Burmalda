@@ -10,6 +10,7 @@
         "Burmalda.Camp",
         "Burmalda.Progression",
         "Burmalda.Bootstrap",
+        "UnityEngine.UI",
         "UnityEngine.TestRunner"
     ],
     "includePlatforms": [],

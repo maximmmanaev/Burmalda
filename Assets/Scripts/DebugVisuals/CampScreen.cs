@@ -12,9 +12,7 @@ using UnityEngine.UI;
 namespace Burmalda.DebugVisuals
 {
     /// <summary>
-    /// Экран Лагеря (PRD v10 §17, §22.2, §22.4): два постамента — Идол и Тотем. Стрелки выбирают активный предмет из собранных
-    /// (слот пуст, если нечего), кнопка прокачки показывает цену (L1→L2→L3, Монеты); уровень виден на постаменте — ореол и
-    /// лучи. Баланс Монет и «Новая экспедиция» внизу. Без текстовых стен. Временный UI на примитивах, картинки рисуются кодом.
+    /// Лагерь (§22). Постаменты отражают сохранённый прогресс, сборку и уровень предмета.
     /// </summary>
     public sealed class CampScreen : MonoBehaviour
     {
@@ -37,7 +35,7 @@ namespace Burmalda.DebugVisuals
         private sealed class Column
         {
             public CollectibleKind Kind;
-            public RawImage Image;
+            public Transform Figure;
             public Text Name, Level;
             public Button Upgrade, Prev, Next;
             public Text UpgradeLabel;
@@ -51,78 +49,51 @@ namespace Burmalda.DebugVisuals
 
         private Camp.Camp Camp => _campController.Camp;
 
+        private RectTransform _courtyard;
+        private ModelStage _stage;
+        private AudioSource _audio;
+        private float _openedAt;
+        private RawImage _firelight;
+        private readonly RectTransform[] _sparks = new RectTransform[12];
+
         private void Start()
         {
             BuildPanel();
-#if BURMALDA_CRAZYGAMES_BASIC
-            BuildEntrance();
-#endif
-        }
-
-#if BURMALDA_CRAZYGAMES_BASIC
-        private void BuildEntrance()
-        {
-            var backdrop = Resources.Load<Texture2D>("Ember/Camp");
-            if (backdrop == null) return;
             GameplayGate.SetCamp(true);
-            var root = Rect("Expedition", _panel.transform.parent, Vector2.zero, Vector2.zero);
-            root.anchorMin = Vector2.zero;
-            root.anchorMax = Vector2.one;
-            var canvas = root.gameObject.AddComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = 500;
-            root.gameObject.AddComponent<GraphicRaycaster>();
-            var art = Rect("Sanctuary", root, Vector2.zero, Vector2.zero);
-            art.gameObject.AddComponent<RawImage>().texture = backdrop;
-            var fit = art.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectRatio = 9f / 16f;
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            var audio = gameObject.AddComponent<AudioSource>();
-            audio.playOnAwake = false;
-            var entrance = ProceduralSfx.Beat(0);
-
-            void Chime() => ExpeditionAudio.Play(ExpeditionAudio.Beat, audio, entrance);
-            var test = HudUiPrimitives.EmberPanel(root, "Sound check");
-            test.rectTransform.anchorMin = test.rectTransform.anchorMax = new Vector2(.5f, .046f);
-            test.rectTransform.anchoredPosition = Vector2.zero;
-            test.rectTransform.sizeDelta = new Vector2(320, 96);
-            test.raycastTarget = true;
-            var listen = test.gameObject.AddComponent<Button>();
-            listen.targetGraphic = test;
-            listen.onClick.AddListener(Chime);
-            Label(test.transform, "Test sound", 37, Vector2.zero, 310, 92, new Color32(255, 222, 154, 255));
-
-            void Enter()
-            {
-                if (!GameplayGate.CanEnter || !root.gameObject.activeSelf) return;
-                Chime();
-                GameplayGate.SetCamp(false);
-                root.gameObject.SetActive(false);
-            }
-
-            var gate = Button(art, "", Vector2.zero, new Vector2(470, 650), Enter);
-            var hit = (RectTransform)gate.transform;
-            hit.anchorMin = new Vector2(.28f, .43f);
-            hit.anchorMax = new Vector2(.72f, .77f);
-            hit.sizeDelta = Vector2.zero;
-            gate.GetComponent<Image>().color = Color.clear;
-            var play = HudUiPrimitives.EmberPanel(root, "Play", true);
-            play.raycastTarget = true;
-            play.rectTransform.anchorMin = play.rectTransform.anchorMax = new Vector2(.5f, .14f);
-            play.rectTransform.sizeDelta = new Vector2(550, 152);
-            play.rectTransform.anchoredPosition = Vector2.zero;
-            var action = play.gameObject.AddComponent<Button>();
-            action.targetGraphic = play;
-            action.onClick.AddListener(Enter);
-            Label(play.transform, "PLAY", 66, Vector2.zero, 520, 145, new Color32(65, 30, 20, 255));
         }
-#endif
+
+        private void Update()
+        {
+            if (_panel == null || !_panel.activeSelf) return;
+            // Fit the painted vista and 3D geometry together. Keep the two outer plinths in frame.
+            float scale = Mathf.Min(1.27f, ((RectTransform)_panel.transform).rect.height / 1920f);
+            _courtyard.localScale = Vector3.one * scale;
+            float age = Time.unscaledTime - _openedAt;
+            float sweep = Mathf.Exp(-age * 3);
+            _firelight.color = new Color(1,.53f,.07f,.42f+.08f*Mathf.Sin(age*9)+.05f*Mathf.Sin(age*17));
+            for (int i = 0; i < _sparks.Length; i++)
+            {
+                float t = Mathf.Repeat(age * (.65f + i*.027f) + i*.38197f, 1);
+                _sparks[i].anchoredPosition = new Vector2(63*Mathf.Sin(i*7f+t*3) + t*40, -295 + 318*t);
+                _sparks[i].localScale = Vector3.one * Mathf.Sin(Mathf.PI*t);
+            }
+            foreach (var column in _columns.Values)
+            {
+                float side = column.Kind == CollectibleKind.Idol ? -1 : 1;
+                column.Figure.localRotation = Quaternion.Euler(0, side * (13 + sweep*45)
+                    + 5 * Mathf.Sin(age*1.35f), 0);
+            }
+        }
+
+        private void Chime() => ExpeditionAudio.Play(ExpeditionAudio.Beat, _audio, ProceduralSfx.Beat(0));
 
         private void Show(CampController camp, Action onStartRun)
         {
             _campController = camp;
             _onStartRun = onStartRun;
             if (_panel == null) BuildPanel();
+            GameplayGate.SetCamp(true);
+            _openedAt = Time.unscaledTime;
             Camp.Progress.AutoEquipIfEmpty();
             Refresh();
             _panel.SetActive(true);
@@ -137,11 +108,19 @@ namespace Burmalda.DebugVisuals
                 var activeId = column.Kind == CollectibleKind.Idol ? Camp.Progress.ActiveIdolId : Camp.Progress.ActiveTotemId;
                 var item = activeId != null ? CollectibleCatalog.Get(activeId) : null;
                 var level = item != null ? Camp.Progress.LevelOf(item.Id) : 0;
-                column.Image.texture = item != null
-                    ? CampArtPainter.SilhouetteTexture(column.Kind, item.PartsRequired, item.PartsRequired, item.Rarity, 0f, level)
-                    : CampArtPainter.SilhouetteTexture(column.Kind, 0, 0, RelicRarity.Rare, state.PityGlow, 1);
-                column.Name.text = item != null ? item.Name : "—";
-                column.Level.text = item != null ? $"L{level}" : "";
+                var shown = item ?? state.Item;
+                int total = shown?.PartsRequired ?? 0;
+                int lit = item != null ? total : state.Lit;
+                var props = new MaterialPropertyBlock();
+                props.SetFloat("_Lit", total == 0 ? 0 : (float)lit / total);
+                props.SetFloat("_Level", level);
+                props.SetFloat("_Pity", state.PityGlow);
+                column.Figure.GetComponent<MeshRenderer>().SetPropertyBlock(props);
+                column.Figure.localScale = Vector3.one * (.94f + level * .08f);
+                column.Name.text = shown?.Name ?? (column.Kind == CollectibleKind.Idol
+                    ? GameText.Choose("Idol", "Идол") : GameText.Choose("Totem", "Тотем"));
+                column.Level.text = item != null ? $"L{level}" : total > 0 ? $"{lit}/{total}" : "";
+                column.Name.rectTransform.anchoredPosition = new Vector2(0, total == 0 ? 0 : 20);
                 var assembled = Assembled(column.Kind);
                 column.Prev.gameObject.SetActive(assembled.Count > 1);
                 column.Next.gameObject.SetActive(assembled.Count > 1);
@@ -175,13 +154,20 @@ namespace Burmalda.DebugVisuals
         private void Upgrade(CollectibleKind kind)
         {
             var id = kind == CollectibleKind.Idol ? Camp.Progress.ActiveIdolId : Camp.Progress.ActiveTotemId;
-            if (id != null) Camp.TryUpgrade(id);
+            if (id != null && Camp.TryUpgrade(id))
+            {
+                _openedAt = Time.unscaledTime;
+                Chime();
+            }
             Refresh();
         }
 
         private void StartRun()
         {
+            if (!GameplayGate.CanEnter || !_panel.activeSelf) return;
+            Chime();
             _panel.SetActive(false);
+            GameplayGate.SetCamp(false);
             _onStartRun?.Invoke();
         }
 
@@ -196,7 +182,7 @@ namespace Burmalda.DebugVisuals
             var scaler = canvasHost.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvasHost.AddComponent<GraphicRaycaster>();
 
             _panel = Rect("CampPanel", canvasHost.transform, Vector2.zero, Vector2.zero).gameObject;
@@ -204,27 +190,73 @@ namespace Burmalda.DebugVisuals
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            _panel.AddComponent<Image>().color = new Color(0.06f, 0.055f, 0.05f, 0.98f);
+            _panel.AddComponent<Image>().color = new Color32(16, 10, 25, 255);
+            _audio = gameObject.AddComponent<AudioSource>();
+            var art = _courtyard = Rect("Sanctuary", rect, new Vector2(1080,1920), Vector2.zero);
+            art.gameObject.AddComponent<RawImage>().texture = Resources.Load<Texture2D>("Ember/Camp");
+            var glow = CampArtPainter.GlowTexture();
+            foreach (float x in new[] { -302f, 0f, 302f })
+            {
+                var shade = Rect("Contact shadow", art, new Vector2(355,118),
+                    new Vector2(x, x == 0 ? -389 : -228)).gameObject.AddComponent<RawImage>();
+                shade.texture = glow;
+                shade.color = new Color(.06f,.018f,.062f,.91f);
+                shade.raycastTarget = false;
+            }
+            _firelight = Rect("Firelight", art, new Vector2(438,436), new Vector2(0,-242))
+                .gameObject.AddComponent<RawImage>();
+            _firelight.texture = glow;
+            _firelight.raycastTarget = false;
+            var view = Rect("Courtyard", art, art.sizeDelta, Vector2.zero);
+            _stage = ModelStage.Create(view, 720, 1280, 80f/9f, 18);
+            var arch = _stage.Add("Gateway", new Vector3(0, .04f, 0));
+            arch.localScale = new Vector3(1.05f,1.21f,1);
+            _stage.Add("Brazier", new Vector3(0, -.68f, -9.7f));
+            for (int i = 0; i < _sparks.Length; i++)
+            {
+                var spark = Rect("Spark", art, new Vector2(5,11), Vector2.zero);
+                var light = spark.gameObject.AddComponent<Image>();
+                light.color = new Color32(255,230,121,255);
+                light.raycastTarget = false;
+                spark.localRotation = Quaternion.Euler(0,0,i*47f);
+                _sparks[i] = spark;
+            }
+            var portal = Rect("Enter", art, new Vector2(356,435), new Vector2(0,248));
+            portal.gameObject.AddComponent<Image>().color = Color.clear;
+            portal.gameObject.AddComponent<Button>().onClick.AddListener(StartRun);
 
-            Label(_panel.transform, GameText.Choose("Camp", "Лагерь"), 60, new Vector2(0f, 800f), 900f, 90f, Color.white);
-            _coins = Label(_panel.transform, "", 46, new Vector2(0f, 690f), 900f, 70f, new Color(1f, 0.84f, 0f));
-            BuildColumn(CollectibleKind.Idol, -250f);
-            BuildColumn(CollectibleKind.Totem, 250f);
-            var start = Button(_panel.transform, GameText.Choose("New expedition", "Новая экспедиция"), new Vector2(0f, -760f), new Vector2(620f, 130f), StartRun);
-            start.GetComponent<Image>().color = new Color(0.2f, 0.35f, 0.2f, 1f);
+            var header = HudUiPrimitives.EmberPanel(rect, "Balance");
+            header.rectTransform.sizeDelta = new Vector2(485, 102);
+            header.rectTransform.anchorMin = header.rectTransform.anchorMax = new Vector2(.5f,1);
+            header.rectTransform.anchoredPosition = new Vector2(0,-110);
+            _coins = Label(header.transform, "", 44, Vector2.zero, 458, 85, new Color32(255,215,132,255));
+            BuildColumn(CollectibleKind.Idol, -302);
+            BuildColumn(CollectibleKind.Totem, 302);
+            var start = Button(rect, GameText.Choose("New expedition", "Новая экспедиция"),
+                Vector2.zero, new Vector2(694,158), StartRun, true);
+            var play = (RectTransform)start.transform;
+            play.anchorMin = play.anchorMax = new Vector2(.5f,.14f);
+#if BURMALDA_CRAZYGAMES_BASIC
+            var sound = (RectTransform)Button(rect, "Test sound", Vector2.zero, new Vector2(350,98), Chime).transform;
+            sound.anchorMin = sound.anchorMax = new Vector2(.5f,.046f);
+#endif
             _panel.SetActive(false);
         }
 
         private void BuildColumn(CollectibleKind kind, float x)
         {
             var column = new Column { Kind = kind };
-            column.Image = Rect("Pedestal_" + kind, _panel.transform, new Vector2(420f, 420f), new Vector2(x, 330f)).gameObject.AddComponent<RawImage>();
-            column.Image.raycastTarget = false;
-            column.Name = Label(_panel.transform, "", 48, new Vector2(x, 80f), 460f, 70f, Color.white);
-            column.Level = Label(_panel.transform, "", 56, new Vector2(x, 10f), 200f, 70f, new Color(1f, 0.84f, 0f));
-            column.Prev = Button(_panel.transform, "◀", new Vector2(x - 180f, 80f), new Vector2(90f, 90f), () => Cycle(kind, -1));
-            column.Next = Button(_panel.transform, "▶", new Vector2(x + 180f, 80f), new Vector2(90f, 90f), () => Cycle(kind, 1));
-            column.Upgrade = Button(_panel.transform, "", new Vector2(x, -110f), new Vector2(380f, 110f), () => Upgrade(kind));
+            var basePos = new Vector3(x/108, -.74f, -4.25f);
+            _stage.Add("Plinth", basePos);
+            column.Figure = _stage.Add(kind.ToString(), basePos + Vector3.up * 1.37f);
+            var plaque = HudUiPrimitives.EmberPanel(_panel.transform, kind.ToString());
+            plaque.rectTransform.sizeDelta = new Vector2(432, 134);
+            plaque.rectTransform.anchoredPosition = new Vector2(x, -392);
+            column.Name = Label(plaque.transform, "", 42, new Vector2(0,18), 240, 56, Color.white);
+            column.Level = Label(plaque.transform, "", 33, new Vector2(0,-33), 200, 46, new Color32(255,213,122,255));
+            column.Prev = Button(plaque.transform, "‹", new Vector2(-166, 0), new Vector2(98,126), () => Cycle(kind, -1));
+            column.Next = Button(plaque.transform, "›", new Vector2(166, 0), new Vector2(98,126), () => Cycle(kind, 1));
+            column.Upgrade = Button(_panel.transform, "", new Vector2(x, -538), new Vector2(394, 122), () => Upgrade(kind), true);
             column.UpgradeLabel = column.Upgrade.GetComponentInChildren<Text>();
             _columns[kind] = column;
         }
@@ -245,6 +277,8 @@ namespace Burmalda.DebugVisuals
             var t = Rect("Text", parent, new Vector2(width, height), pos).gameObject.AddComponent<Text>();
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             t.fontSize = size;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMaxSize = size;
             t.fontStyle = FontStyle.Bold;
             t.alignment = TextAnchor.MiddleCenter;
             t.color = color;
@@ -253,15 +287,17 @@ namespace Burmalda.DebugVisuals
             return t;
         }
 
-        private static Button Button(Transform parent, string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick)
+        private static Button Button(Transform parent, string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick, bool primary = false)
         {
-            var r = Rect("Button", parent, size, pos);
-            var image = r.gameObject.AddComponent<Image>();
-            image.color = new Color(0.22f, 0.2f, 0.18f, 1f);
+            var image = HudUiPrimitives.EmberPanel(parent, "Button", primary);
+            var r = image.rectTransform;
+            r.sizeDelta = size;
+            r.anchoredPosition = pos;
             var button = r.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(onClick);
-            Label(r, label, 42, Vector2.zero, size.x, size.y, Color.white);
+            Label(r, label, primary ? 54 : 42, Vector2.zero, size.x - 26, size.y,
+                primary ? new Color32(66,30,17,255) : Color.white);
             return button;
         }
     }
