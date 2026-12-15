@@ -49,9 +49,12 @@ namespace Burmalda.DebugVisuals
 
         private Camp.Camp Camp => _campController.Camp;
 
+        private RectTransform _courtyard;
         private ModelStage _stage;
         private AudioSource _audio;
         private float _openedAt;
+        private RawImage _firelight;
+        private readonly RectTransform[] _sparks = new RectTransform[12];
 
         private void Start()
         {
@@ -62,8 +65,18 @@ namespace Burmalda.DebugVisuals
         private void Update()
         {
             if (_panel == null || !_panel.activeSelf) return;
+            // Fit the painted vista and 3D geometry together. Keep the two outer plinths in frame.
+            float scale = Mathf.Min(1.27f, ((RectTransform)_panel.transform).rect.height / 1920f);
+            _courtyard.localScale = Vector3.one * scale;
             float age = Time.unscaledTime - _openedAt;
             float sweep = Mathf.Exp(-age * 3);
+            _firelight.color = new Color(1,.53f,.07f,.42f+.08f*Mathf.Sin(age*9)+.05f*Mathf.Sin(age*17));
+            for (int i = 0; i < _sparks.Length; i++)
+            {
+                float t = Mathf.Repeat(age * (.65f + i*.027f) + i*.38197f, 1);
+                _sparks[i].anchoredPosition = new Vector2(63*Mathf.Sin(i*7f+t*3) + t*40, -295 + 318*t);
+                _sparks[i].localScale = Vector3.one * Mathf.Sin(Mathf.PI*t);
+            }
             foreach (var column in _columns.Values)
             {
                 float side = column.Kind == CollectibleKind.Idol ? -1 : 1;
@@ -107,6 +120,7 @@ namespace Burmalda.DebugVisuals
                 column.Name.text = shown?.Name ?? (column.Kind == CollectibleKind.Idol
                     ? GameText.Choose("Idol", "Идол") : GameText.Choose("Totem", "Тотем"));
                 column.Level.text = item != null ? $"L{level}" : total > 0 ? $"{lit}/{total}" : "";
+                column.Name.rectTransform.anchoredPosition = new Vector2(0, total == 0 ? 0 : 20);
                 var assembled = Assembled(column.Kind);
                 column.Prev.gameObject.SetActive(assembled.Count > 1);
                 column.Next.gameObject.SetActive(assembled.Count > 1);
@@ -178,19 +192,43 @@ namespace Burmalda.DebugVisuals
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             _panel.AddComponent<Image>().color = new Color32(16, 10, 25, 255);
             _audio = gameObject.AddComponent<AudioSource>();
-            var art = Rect("Sanctuary", rect, new Vector2(1080,1920), Vector2.zero);
+            var art = _courtyard = Rect("Sanctuary", rect, new Vector2(1080,1920), Vector2.zero);
             art.gameObject.AddComponent<RawImage>().texture = Resources.Load<Texture2D>("Ember/Camp");
+            var glow = CampArtPainter.GlowTexture();
+            foreach (float x in new[] { -302f, 0f, 302f })
+            {
+                var shade = Rect("Contact shadow", art, new Vector2(355,118),
+                    new Vector2(x, x == 0 ? -389 : -228)).gameObject.AddComponent<RawImage>();
+                shade.texture = glow;
+                shade.color = new Color(.06f,.018f,.062f,.91f);
+                shade.raycastTarget = false;
+            }
+            _firelight = Rect("Firelight", art, new Vector2(438,436), new Vector2(0,-242))
+                .gameObject.AddComponent<RawImage>();
+            _firelight.texture = glow;
+            _firelight.raycastTarget = false;
             var view = Rect("Courtyard", art, art.sizeDelta, Vector2.zero);
             _stage = ModelStage.Create(view, 720, 1280, 80f/9f, 18);
-            _stage.Add("Gateway", new Vector3(0, .04f, 0));
+            var arch = _stage.Add("Gateway", new Vector3(0, .04f, 0));
+            arch.localScale = new Vector3(1.05f,1.21f,1);
             _stage.Add("Brazier", new Vector3(0, -.68f, -9.7f));
+            for (int i = 0; i < _sparks.Length; i++)
+            {
+                var spark = Rect("Spark", art, new Vector2(5,11), Vector2.zero);
+                var light = spark.gameObject.AddComponent<Image>();
+                light.color = new Color32(255,230,121,255);
+                light.raycastTarget = false;
+                spark.localRotation = Quaternion.Euler(0,0,i*47f);
+                _sparks[i] = spark;
+            }
             var portal = Rect("Enter", art, new Vector2(356,435), new Vector2(0,248));
             portal.gameObject.AddComponent<Image>().color = Color.clear;
             portal.gameObject.AddComponent<Button>().onClick.AddListener(StartRun);
 
             var header = HudUiPrimitives.EmberPanel(rect, "Balance");
             header.rectTransform.sizeDelta = new Vector2(485, 102);
-            header.rectTransform.anchoredPosition = new Vector2(0, 802);
+            header.rectTransform.anchorMin = header.rectTransform.anchorMax = new Vector2(.5f,1);
+            header.rectTransform.anchoredPosition = new Vector2(0,-110);
             _coins = Label(header.transform, "", 44, Vector2.zero, 458, 85, new Color32(255,215,132,255));
             BuildColumn(CollectibleKind.Idol, -302);
             BuildColumn(CollectibleKind.Totem, 302);
@@ -213,12 +251,12 @@ namespace Burmalda.DebugVisuals
             column.Figure = _stage.Add(kind.ToString(), basePos + Vector3.up * 1.37f);
             var plaque = HudUiPrimitives.EmberPanel(_panel.transform, kind.ToString());
             plaque.rectTransform.sizeDelta = new Vector2(432, 134);
-            plaque.rectTransform.anchoredPosition = new Vector2(x, -346);
+            plaque.rectTransform.anchoredPosition = new Vector2(x, -392);
             column.Name = Label(plaque.transform, "", 42, new Vector2(0,18), 240, 56, Color.white);
             column.Level = Label(plaque.transform, "", 33, new Vector2(0,-33), 200, 46, new Color32(255,213,122,255));
             column.Prev = Button(plaque.transform, "‹", new Vector2(-166, 0), new Vector2(98,126), () => Cycle(kind, -1));
             column.Next = Button(plaque.transform, "›", new Vector2(166, 0), new Vector2(98,126), () => Cycle(kind, 1));
-            column.Upgrade = Button(_panel.transform, "", new Vector2(x, -501), new Vector2(394, 122), () => Upgrade(kind), true);
+            column.Upgrade = Button(_panel.transform, "", new Vector2(x, -538), new Vector2(394, 122), () => Upgrade(kind), true);
             column.UpgradeLabel = column.Upgrade.GetComponentInChildren<Text>();
             _columns[kind] = column;
         }

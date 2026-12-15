@@ -53,6 +53,21 @@ namespace Burmalda.Movement.Tests
             Assert.AreNotEqual(positionBeforeAnyUpdate, _host.transform.position, "как только палец отпущен, камера должна возобновить обновление — иначе тест не отличил бы \"заморожена\" от \"вообще сломана\"");
         }
 
+        [Test]
+        public void EntranceFramesPlayerBelowTheStreakWithoutExtraTap()
+        {
+            _host = new GameObject("Camp entrance");
+            var camera = _host.AddComponent<Camera>();
+            camera.aspect = (float)Screen.width / Screen.height;
+            _input = _host.AddComponent<GridTraceInputController>();
+            _cameraController = _host.AddComponent<TunnelCameraController>();
+            InvokePrivate(_input, "Awake");
+            InvokePrivate(_cameraController, "Awake");
+            InvokePrivate(_cameraController, "Update");
+            var player = _input.Projection.ToWorldPosition(_input.Trail.CurrentPosition);
+            Assert.That(camera.WorldToViewportPoint(player).y, Is.InRange(.31f, .37f));
+        }
+
         private void SetIsPressed(bool value)
         {
             // IsPressed — авто-свойство с private set (обновляется реальным

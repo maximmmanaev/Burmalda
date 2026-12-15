@@ -128,7 +128,7 @@ namespace Burmalda.DebugVisuals.Tests
             {
                 var grid = new TunnelGrid(2);
                 var trail = new GridTraceTrail(grid, new GridCoordinate(0, 0));
-                visual = new TunnelDebugVisual(grid, trail, new WorldGridProjection(1f, 2), parent.transform);
+                visual = new TunnelDebugVisual(grid, trail, new WorldGridProjection(1f, 2), parent.transform, useEmber: false);
                 Assert.IsTrue(visual.IsEnabled, "В EditMode должен быть доступен URP/Lit или резервный шейдер.");
 
                 grid.GetOrCreateTile(new GridCoordinate(0, 1));
@@ -174,7 +174,7 @@ namespace Burmalda.DebugVisuals.Tests
                 var grid = new TunnelGrid(2);
                 var coordinate = new GridCoordinate(0, 0);
                 var trail = new GridTraceTrail(grid, coordinate);
-                visual = new TunnelDebugVisual(grid, trail, new WorldGridProjection(1f, 2), parent.transform);
+                visual = new TunnelDebugVisual(grid, trail, new WorldGridProjection(1f, 2), parent.transform, useEmber: false);
 
                 grid.GetOrCreateTile(coordinate).TransitionToBlocked();
                 visual.Tick(0f);

@@ -32,8 +32,9 @@ Shader "Burmalda/Ember/Relief"
                 if (uv.x == 4 || uv.x == 5)
                 {
                     float tip = saturate((p.y-.9)*.74);
-                    p.x += tip * .18 * sin(7*_Clock + 3*p.z + p.y);
-                    p.y += tip * (.16*sin(11*_Clock + p.x*5)+.1*cos(6*_Clock));
+                    p.x += tip * .26 * sin(7*_Clock + 5*p.z + p.y);
+                    p.z -= uv.x == 5 ? .32 : 0;
+                    p.y += tip * (.21*sin(11*_Clock + p.x*5)+.14*cos(6*_Clock + p.z*4));
                 }
                 o.clip = TransformObjectToHClip(p);
                 o.n = TransformObjectToWorldNormal(normal);
@@ -69,7 +70,7 @@ Shader "Burmalda/Ember/Relief"
                 if (_Lit <= 1)
                 {
                     if (i.p.y > 2.04*_Lit)
-                        c = c*.115 + float3(.044,.033,.081) + (.16+.6*_Pity)*rim*gold;
+                        c = c*.115 + float3(.044,.033,.081) + (.32+.6*_Pity)*rim*gold;
                     else c += (.12+.15*_Level)*gold*(rim+.26);
                 }
                 #ifndef UNITY_COLORSPACE_GAMMA

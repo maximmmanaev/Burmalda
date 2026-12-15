@@ -140,6 +140,24 @@ namespace Burmalda.DebugVisuals.Tests
         }
 
         [Test]
+        public void ExpeditionUsesLitCorridorWithoutChangingTileHitAreas()
+        {
+            var host = new GameObject("Corridor");
+            try
+            {
+                var grid = new Core.TunnelGrid(5);
+                var trail = new Movement.GridTraceTrail(grid, new Core.GridCoordinate(0, 2));
+                using var visual = new TunnelDebugVisual(grid, trail, new Movement.WorldGridProjection(1, 5), host.transform);
+                grid.GetOrCreateTile(new Core.GridCoordinate(2, 1));
+                visual.Tick(0);
+                Assert.IsNotNull(host.transform.Find("Stairs"));
+                Assert.IsNotNull(host.transform.Find("Sconce"));
+                Assert.AreEqual(2, host.GetComponentsInChildren<Collider>().Length);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
         public void StairTopMeetsGridEvenWhenControllerIsOffset()
         {
             var host = new GameObject("Offset host");
@@ -257,6 +275,14 @@ namespace Burmalda.DebugVisuals.Tests
                 Movement.GameplayGate.SetFate(false);
                 Time.timeScale = previous;
             }
+        }
+
+        [Test]
+        public void TrailFlashOnlyRunsOnNewestTile()
+        {
+            Assert.AreEqual(.5f, TrailLight.ImpactProgress(0, .16f), .001f);
+            Assert.AreEqual(1f, TrailLight.ImpactProgress(1, .16f));
+            Assert.AreEqual(1f, TrailLight.ImpactProgress(0, .5f));
         }
 
         [Test]

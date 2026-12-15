@@ -38,14 +38,13 @@ namespace Burmalda.DebugVisuals
         private GameObject _panel;
         private Text _title, _stake, _result, _deathLabel, _altarLabel, _inPlaceLabel;
         private Transform _leftDie, _rightDie;
-        private GameObject _unknown;
+        private GameObject _unknown, _diceView;
         private FateRollResult _roll;
         private float _elapsed;
         private bool _rolling;
         private AudioSource _audio;
         private AudioClip _click;
         private Button _rollButton, _declineButton;
-
 
         internal bool ShowingResultFor(RunState run) =>
             ReferenceEquals(run, _wired) && _rolling && _panel != null && _panel.activeInHierarchy;
@@ -77,8 +76,8 @@ namespace Burmalda.DebugVisuals
                 if (_elapsed >= RollDuration)
                 {
                     ExpeditionAudio.Play(ExpeditionAudio.Step, _audio, _click);
-                    _result.text = FateRollOutcomeText.BuildMessage(_roll);
-                    _result.color = FateRollOutcomeText.ResolveColor(_roll.Outcome);
+                    _result.text = FateRollOutcomeText.BuildMessage(_roll).Replace(" — ", "\n");
+                    _result.color = Color.Lerp(FateRollOutcomeText.ResolveColor(_roll.Outcome), Color.white, .34f);
                 }
             }
             if (_elapsed >= RollDuration + ResultHoldSeconds) Close();
@@ -127,10 +126,11 @@ namespace Burmalda.DebugVisuals
             var mana = _currency != null && _currency.RunManaCrystals != null ? _currency.RunManaCrystals.Total : 0;
             _stake.text = FateRollScreenText.Stake(mana, _camp != null ? _camp.Carried.Count : 0);
             _result.text = "";
-            _rollButton.interactable = _declineButton.interactable = true;
+            _rollButton.gameObject.SetActive(true);
+            _declineButton.gameObject.SetActive(true);
             _rolling = false;
             _unknown.SetActive(true);
-            _leftDie.parent.gameObject.SetActive(false);
+            _diceView.SetActive(false);
             _panel.SetActive(true);
         }
 
@@ -140,9 +140,10 @@ namespace Burmalda.DebugVisuals
             _roll = result;
             _rolling = true;
             _elapsed = 0;
-            _rollButton.interactable = _declineButton.interactable = false;
+            _rollButton.gameObject.SetActive(false);
+            _declineButton.gameObject.SetActive(false);
             _unknown.SetActive(false);
-            _leftDie.parent.gameObject.SetActive(true);
+            _diceView.SetActive(true);
             EmberDie.Pose(_leftDie, result.Die1, -1, 0);
             EmberDie.Pose(_rightDie, result.Die2, 1, 0);
         }
@@ -198,6 +199,7 @@ namespace Burmalda.DebugVisuals
             _title.color = new Color32(255, 212, 130, 255);
             _stake = NewText("Stake", 37, new Vector2(0, 368), 880, 70);
             var view = HudUiPrimitives.CreateRect(shade, "Dice");
+            _diceView = view.gameObject;
             view.sizeDelta = new Vector2(816, 408);
             view.anchoredPosition = new Vector2(0, 145);
             var stage = ModelStage.Create(view, 768, 384, 1.24f, 0);
@@ -217,7 +219,9 @@ namespace Burmalda.DebugVisuals
             _deathLabel = Sector(-288, new Color32(255, 131, 118, 255));
             _altarLabel = Sector(0, new Color32(255, 203, 107, 255));
             _inPlaceLabel = Sector(288, new Color32(120, 241, 202, 255));
-            _result = NewText("Result", 37, new Vector2(0, -277), 860, 148);
+            _result = NewText("Result", 50, new Vector2(0, -359), 843, 275);
+            _result.resizeTextForBestFit = true;
+            _result.resizeTextMaxSize = 50;
             _rollButton = NewButton(GameText.Choose("Roll", "Бросить"), new Vector2(-216, -425), HandleRollClicked);
             _declineButton = NewButton(GameText.Choose("Decline", "Отказаться"), new Vector2(216, -425), HandleDeclineClicked);
             _panel.SetActive(false);

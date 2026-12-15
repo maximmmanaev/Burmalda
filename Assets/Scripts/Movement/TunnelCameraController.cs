@@ -174,25 +174,12 @@ namespace Burmalda.Movement
             // (см. doc-комментарий класса) — резолвится лениво в Update().
             if (_camera == null) _camera = GetComponent<Camera>();
 
-            // 2026-08-18 (диагностика, не гипотеза): SampleScene.unity уже
-            // сериализует _introPitchDegrees=85/_introHeightOffsetZ=0 на этом
-            // компоненте — расходится с документированными в коде
-            // DefaultIntroPitchDegrees=70/DefaultIntroHeightOffsetZ (когда-то
-            // -1, тюнится сейчас). Сериализованное значение побеждает
-            // C#-дефолт поля при загрузке сцены — правка константы в коде
-            // сама по себе не меняла поведение билда, пока эти два поля не
-            // перезатёрты явно здесь. .unity трогать нельзя
-            // (forbidden-actions.md), поэтому код — источник истины.
-            _introPitchDegrees = TunnelCameraFollow.DefaultIntroPitchDegrees;
-#if BURMALDA_CRAZYGAMES_BASIC
+            // The camp gate now opens directly onto the framed corridor on every platform.
             _heightOffset.y = 9.2f;
             _introPitchDegrees = 65f;
             _pitchDegrees = 60f;
             _anchorViewportY = .34f;
             _introHeightOffsetZ = 1.6f;
-#else
-            _introHeightOffsetZ = TunnelCameraFollow.DefaultIntroHeightOffsetZ;
-#endif
         }
 
         private void OnDisable()
@@ -282,12 +269,10 @@ namespace Burmalda.Movement
                 var desiredHorizontalFovDeg = TunnelCameraFraming.ComputeDesiredHorizontalFovDegrees(
                     _heightOffset.y, groundDistanceToRow, _follow.CurrentPitchDegrees, _input.Projection.TileSize);
 
-#if BURMALDA_CRAZYGAMES_BASIC
                 // Leave room for both colonnades at the player row.
                 desiredHorizontalFovDeg = 2f * Mathf.Atan(Mathf.Tan(desiredHorizontalFovDeg * Mathf.Deg2Rad * .5f) * 1.5f) * Mathf.Rad2Deg;
                 _camera.clearFlags = CameraClearFlags.SolidColor;
                 _camera.backgroundColor = new Color(.038f,.021f,.046f);
-#endif
                 var aspect = (float)Screen.width / Screen.height;
                 var vFov = TunnelCameraFraming.ComputeVerticalFovDegrees(desiredHorizontalFovDeg, aspect);
                 _camera.fieldOfView = vFov;
@@ -319,13 +304,11 @@ namespace Burmalda.Movement
             // Твин интро -> устоявшийся режим (см. doc-комментарий класса) —
             // не-op, пока ConfirmRun не вызван, и не-op после того, как твин
             // уже отыграл целиком.
-#if BURMALDA_CRAZYGAMES_BASIC
             if (_snapEntrance && _camera != null)
             {
                 _follow.SnapToTarget();
                 _snapEntrance = false;
             }
-#endif
             _follow.AdvanceIntroTween(Time.deltaTime);
 
             // Эдж-скролл УБРАН (2026-08-18, прямой запрос владельца продукта —
@@ -370,20 +353,16 @@ namespace Burmalda.Movement
         // твин в устоявшийся игровой режим, см. doc-комментарий ConfirmRun.
         private void HandleRunConfirmed() => _follow?.ConfirmRun();
 
-#if BURMALDA_CRAZYGAMES_BASIC
         private bool _snapEntrance;
-#endif
         private void RebuildFollow()
         {
             DisposeFollow();
             if (_input == null || _input.Trail == null) return;
             _follow = new TunnelCameraFollow(_input.Trail, _input.Projection, _heightOffset, _pitchDegrees, _introPitchDegrees, _introHeightOffsetZ);
-#if BURMALDA_CRAZYGAMES_BASIC
             // Prepare the steady pitch before computing the first frame's FOV.
             _follow.ConfirmRun();
             _follow.AdvanceIntroTween(TunnelCameraFollow.TweenDurationSeconds);
             _snapEntrance = true;
-#endif
         }
 
         private void DisposeFollow()

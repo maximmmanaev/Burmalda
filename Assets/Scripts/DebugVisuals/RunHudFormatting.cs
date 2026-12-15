@@ -13,10 +13,16 @@ namespace Burmalda.DebugVisuals
     public static class RunHudFormatting
     {
         // CurrentTier counts cleared sanctuaries. PRD §25 starts the player on tier one.
-        public static string TierLabel(int cleared) => $"TIER {System.Math.Min(cleared + 1, GodTable.YarusCount)}";
+        public static string TierLabel(int cleared, bool english = true) =>
+            (english ? "TIER " : "ЯРУС ") + System.Math.Min(cleared + 1, GodTable.YarusCount);
 
-        public static string FirstSteps(int visited, bool aiming)
+        public static string FirstSteps(int visited, bool aiming, bool english = true)
         {
+            if (!english)
+            {
+                if (visited == 1) return aiming ? "Отпусти, чтобы шагнуть" : "Удерживай соседнюю плиту";
+                return visited == 2 || visited == 3 ? "Собирай Ману. Берегись Лавы." : string.Empty;
+            }
             if (visited == 1) return aiming ? "Release to step" : "Hold a nearby tile to preview";
             return visited == 2 || visited == 3 ? "Collect mana. Avoid lava." : string.Empty;
         }

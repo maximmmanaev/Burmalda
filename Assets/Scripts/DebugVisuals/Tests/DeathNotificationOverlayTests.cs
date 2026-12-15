@@ -29,6 +29,8 @@ namespace Burmalda.DebugVisuals.Tests
         [TearDown]
         public void TearDown()
         {
+            if (_overlayObject != null && _overlayObject.TryGetComponent<FateRollOverlay>(out var fate))
+                InvokePrivate(fate, "OnDisable");
             if (_inputObject != null) Object.DestroyImmediate(_inputObject);
             if (_overlayObject != null) Object.DestroyImmediate(_overlayObject);
         }
@@ -119,7 +121,10 @@ namespace Burmalda.DebugVisuals.Tests
             InvokePrivate(fate, "BuildPanel");
             InvokePrivate(fate, "Update");
             KillPlayer();
+            var view = ((GameObject)GetPrivateField(fate, "_panel")).transform.Find("Dice").gameObject;
+            Assert.IsFalse(view.activeInHierarchy, "Never draw the uninitialised dice texture before a roll");
             _runController.RunState.RollFate();
+            Assert.IsTrue(view.activeInHierarchy);
             Assert.IsFalse(_runController.RunState.IsAlive);
             Assert.IsFalse(_overlay.IsShowingDeathNotification);
             Assert.IsTrue(GameplayGate.IsBlocked);

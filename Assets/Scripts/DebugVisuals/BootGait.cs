@@ -32,7 +32,6 @@ namespace Burmalda.DebugVisuals
         public void Dispose() => _trail.PositionChanged -= Land;
     }
 
-#if BURMALDA_CRAZYGAMES_BASIC
     internal sealed class BootPrints : IDisposable
     {
         private readonly BootGait _gait;
@@ -91,5 +90,4 @@ namespace Burmalda.DebugVisuals
             UnityEngine.Object.Destroy(_right.gameObject);
         }
     }
-#endif
 }

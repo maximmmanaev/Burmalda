@@ -27,10 +27,11 @@ Shader "Burmalda/Ember/Trail"
                 float r = max(p.x,p.y);
                 float rim = abs(r-.914);
                 float edge = .86*(1-smoothstep(.01,.058,rim)) + .3*exp(-rim*10);
-                float wake = saturate(1-abs(_Pulse.x*3-_Pulse.w*.55));
+                float wake = 1 - _Pulse.x;
                 float wave = (1-_Pulse.x) * (1-smoothstep(.015,.16,abs(r-.26-.81*_Pulse.x)));
-                float a = edge * (_Pulse.y + .32*wake) + wave;
-                float3 tint = lerp(float3(1,.52,.11),float3(1,.89,.45),wake);
+                float corner = smoothstep(.54,.91,min(p.x,p.y));
+                float a = edge * (_Pulse.y + .32*wake + .28*corner) + wave;
+                float3 tint = lerp(float3(1,.34+.21*_Pulse.z,.035),float3(1,.89,.45),wake);
                 return half4(tint, saturate(a));
             }
             ENDHLSL

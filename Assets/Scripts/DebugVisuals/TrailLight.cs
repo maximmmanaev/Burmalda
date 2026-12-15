@@ -37,6 +37,9 @@ namespace Burmalda.DebugVisuals
             return 1 + strength * Mathf.Sin(t * Mathf.PI * 2) * (1 - t) * (1 - t);
         }
 
+        public static float ImpactProgress(int index, float age) =>
+            index == 0 ? Mathf.Clamp01(age / .32f) : 1f;
+
         public void Draw(GridTraceInputController input, int count, float glow)
         {
             if (_trail != input.Trail)
@@ -54,9 +57,9 @@ namespace Burmalda.DebugVisuals
             for (int i = 0; i < _edges.Length; ++i)
             {
                 var edge = _edges[i];
-                bool impact = i == 0 && age < .32f;
+                float progress = ImpactProgress(i, age);
                 edge.enabled = false;
-                if (i >= count || i >= _length || (!impact && glow <= 0)) continue;
+                if (i >= count || i >= _length || (progress >= 1 && glow <= 0)) continue;
                 var cell = _trail.Path[_length - 1 - i];
                 if (!BootGait.CanPrint(input.Grid, cell) || !input.Grid.TryGetTile(cell, out var tile)
                     || tile.IsTrapTrigger || tile.IsBlocked) continue;
@@ -65,8 +68,8 @@ namespace Burmalda.DebugVisuals
                 var tr = edge.transform;
                 tr.position = input.Projection.ToWorldPosition(cell) + Vector3.up * .056f;
                 tr.localScale = Vector3.one * input.Projection.TileSize * .98f;
-                _properties.SetVector("_Pulse", new Vector4(Mathf.Clamp01(age / .32f),
-                    (.36f + .54f * glow) * (1 - i * .1f), glow, i));
+                _properties.SetVector("_Pulse", new Vector4(progress,
+                    (.36f + .54f * glow) * (1 - i * .1f), glow, 0));
                 edge.SetPropertyBlock(_properties);
             }
         }
