@@ -192,6 +192,32 @@ namespace Burmalda.Movement.Tests
         // wasReleasedThisFrame — этот тест ровно тот сценарий: оба true в
         // одном вызове, pressedNow (итоговое состояние на конец кадра) false.
         [Test]
+        public void PauseCancelsAimAndRequiresNewPress()
+        {
+            var target = new GridCoordinate(1, Width / 2);
+            SetUpController(out var changes);
+            _controller.Grid.GetOrCreateTile(target);
+            _tileObjectA = CreateTileVisual(target);
+            var position = ScreenPositionOf(target);
+            InvokeProcessInputFrame(true, true, false, position);
+            Assert.AreEqual(target, _controller.PreviewTarget);
+            try
+            {
+                GameplayGate.SetManualPause(true);
+                InvokeProcessInputFrame(true, false, false, position);
+                Assert.IsNull(_controller.PreviewTarget);
+                Assert.IsFalse(_controller.IsPressed);
+                InvokeProcessInputFrame(false, true, true, position);
+                Assert.AreEqual(0, changes());
+            }
+            finally { GameplayGate.SetManualPause(false); }
+            InvokeProcessInputFrame(false, false, true, position);
+            Assert.AreEqual(0, changes());
+            InvokeProcessInputFrame(false, true, true, position);
+            Assert.AreEqual(1, changes());
+        }
+
+        [Test]
         public void PressAndReleaseInSameFrame_WithoutMovement_AdvancesTrail()
         {
             var target = new GridCoordinate(1, Width / 2);

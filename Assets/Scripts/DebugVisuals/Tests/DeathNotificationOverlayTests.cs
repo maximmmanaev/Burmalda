@@ -122,7 +122,10 @@ namespace Burmalda.DebugVisuals.Tests
             _runController.RunState.RollFate();
             Assert.IsFalse(_runController.RunState.IsAlive);
             Assert.IsFalse(_overlay.IsShowingDeathNotification);
-            ((GameObject)GetPrivateField(fate, "_panel")).SetActive(false);
+            Assert.IsTrue(GameplayGate.IsBlocked);
+            Assert.AreEqual(0, Time.timeScale);
+            InvokePrivate(fate, "Close");
+            Assert.IsFalse(GameplayGate.IsBlocked);
             InvokePrivate(_overlay, "Update");
             Assert.IsTrue(_overlay.IsShowingDeathNotification);
         }

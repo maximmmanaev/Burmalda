@@ -119,7 +119,7 @@ namespace Burmalda.DebugVisuals
         private const int SampleRate = 44100;
         private const float NoiseSmoothing = 0.35f;
 
-        private static AudioClip BuildClickClip()
+        internal static AudioClip BuildClickClip()
         {
             var sampleCount = Mathf.RoundToInt(ClipDurationSeconds * SampleRate);
             var clip = AudioClip.Create("StepClickTick", sampleCount, 1, SampleRate, false);

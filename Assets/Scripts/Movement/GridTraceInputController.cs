@@ -11,13 +11,25 @@ namespace Burmalda.Movement
         private static bool _loading;
         private static bool _platformPaused;
         private static float _previousTimeScale = 1f;
-        public static bool IsBlocked => _loading || _platformPaused || _camp;
+        private static bool _manual, _fate, _previousAudioPause;
+        public static bool ManualPause => _manual;
+        public static bool IsBlocked => _loading || _platformPaused || _camp || _manual || _fate;
+        public static void SetFate(bool value) => SetBlocked(ref _fate, value);
+        public static void SetManualPause(bool value) => SetPaused(ref _manual, value);
         private static bool _camp;
         public static void SetCamp(bool value) => SetBlocked(ref _camp, value);
         public static bool CanEnter => !_loading && !_platformPaused;
 
         public static void SetLoading(bool value) => SetBlocked(ref _loading, value);
-        public static void SetPlatformPaused(bool value) => SetBlocked(ref _platformPaused, value);
+        public static void SetPlatformPaused(bool value) => SetPaused(ref _platformPaused, value);
+
+        private static void SetPaused(ref bool reason, bool value)
+        {
+            if (reason == value) return;
+            if (!_manual && !_platformPaused) _previousAudioPause = AudioListener.pause;
+            SetBlocked(ref reason, value);
+            AudioListener.pause = _manual || _platformPaused || _previousAudioPause;
+        }
 
         private static void SetBlocked(ref bool reason, bool value)
         {
@@ -342,12 +354,20 @@ namespace Burmalda.Movement
         /// </summary>
         private void ProcessInputFrame(bool pressedNow, bool pressStartedThisFrame, bool releasedThisFrame, Vector2 screenPosition)
         {
-            if (!IsAlive || GameplayGate.IsBlocked) return;
+            if (!IsAlive || GameplayGate.IsBlocked)
+            {
+                IsPressed = false;
+                PreviewTarget = ExamineTarget = TargetAim = _farAim = null;
+                _pressBlocked = true; // wait for a fresh press after closing a modal
+                return;
+            }
 
             // IsPressed/PressStarted — ДО проверки лока ниже: камера должна
             // видеть реальное состояние пальца на экране (issue #157,
             // "камера неподвижна, пока палец на экране") независимо от того,
             // засчитает ли игровая логика это касание.
+            if (pressStartedThisFrame) _pressBlocked = PointerBlocker != null && PointerBlocker(screenPosition);
+            if (_pressBlocked) return;
             if (pressStartedThisFrame && !IsPressed) PressStarted?.Invoke();
             IsPressed = pressedNow;
             if (pressedNow) CurrentScreenPosition = screenPosition;
@@ -366,13 +386,6 @@ namespace Burmalda.Movement
             // что) — актуально и для растянутого на много кадров жеста, и
             // для тапа, целиком уместившегося в один кадр (pressStartedThisFrame
             // и releasedThisFrame оба true одновременно).
-            if (pressStartedThisFrame) _pressBlocked = PointerBlocker != null && PointerBlocker(screenPosition);
-            if (_pressBlocked)
-            {
-                if (releasedThisFrame) _pressBlocked = false;
-                return; // нажатие на UI (иконка Руны) — не двигаем и не прицеливаемся
-            }
-
             if (pressStartedThisFrame || pressedNow)
             {
                 _pressStartedThisFrame = pressStartedThisFrame;

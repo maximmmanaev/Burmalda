@@ -184,22 +184,88 @@ namespace Burmalda.DebugVisuals.Tests
         }
 
         [Test]
-        public void DiceShowActualPipsAndClearForNextOffer()
+        public void DiceLandWithTheRolledFaceTowardsTheCamera()
         {
-            var root = new GameObject("Fate");
+            var normals = new[] { Vector3.back, Vector3.up, Vector3.right,
+                Vector3.left, Vector3.down, Vector3.forward };
+            foreach (int side in new[] { -1, 1 })
+            for (int face = 1; face <= 6; face++)
+            {
+                var final = HudDesign.EmberDie.Rotation(face, side, 1);
+                Assert.Greater(Vector3.Dot(final * normals[face-1], Vector3.back), .97f);
+                Assert.Greater(Quaternion.Angle(final, HudDesign.EmberDie.Rotation(face, side, .27f)), 20f);
+                Assert.AreEqual(0, HudDesign.EmberDie.Lift(1f), .001f);
+                Assert.Greater(HudDesign.EmberDie.Lift(.35f), 0);
+            }
+        }
+
+        [Test]
+        public void EachBakedFaceCarriesItsOwnPips()
+        {
+            var die = EmberKit.Get("Die");
+            var points = die.vertices;
+            var tags = die.uv;
+            for (int face = 1; face <= 6; face++)
+            {
+                var cells = new System.Collections.Generic.HashSet<Vector2Int>();
+                var rotation = HudDesign.EmberDie.Rotation(face, 1, 1f);
+                var flat = Quaternion.Inverse(Quaternion.Euler(-9, 8, -7)) * rotation;
+                for (int i = 0; i < points.Length; i++)
+                {
+                    if (tags[i].x != 7) continue;
+                    var point = flat * points[i];
+                    if (point.z < -.48f)
+                        cells.Add(new Vector2Int(Mathf.RoundToInt(point.x * 4), Mathf.RoundToInt(point.y * 4)));
+                }
+                Assert.AreEqual(face, cells.Count);
+            }
+        }
+
+        [Test]
+        public void ScultaKitHasSolidDiceAndSeparatePedestals()
+        {
+            foreach (var name in new[] { "Die", "Gateway", "Idol", "Totem", "Brazier" })
+            {
+                var mesh = EmberKit.Get(name);
+                Assert.Greater(mesh.bounds.size.z, .5f, name);
+                Assert.Greater(mesh.vertexCount, 100, name);
+            }
+        }
+
+        [Test]
+        public void PauseAndRollRespectPlatformPauseAndRestoreSlowMotion()
+        {
+            float previous = Time.timeScale;
             try
             {
-                var die = new HudDesign.EmberDie(root.transform, 1);
-                foreach (int value in new[] { 1, 2, 3, 4, 5, 6, 0 })
-                {
-                    die.Show(value);
-                    int shown = 0;
-                    foreach (var image in root.GetComponentsInChildren<UnityEngine.UI.Image>())
-                        if (image.name == "Pip") shown++;
-                    Assert.AreEqual(value, shown);
-                }
+                Time.timeScale = .6f;
+                Movement.GameplayGate.SetManualPause(true);
+                Assert.AreEqual(0, Time.timeScale);
+                Movement.GameplayGate.SetPlatformPaused(true);
+                Movement.GameplayGate.SetManualPause(false);
+                Assert.IsTrue(Movement.GameplayGate.IsBlocked);
+                Movement.GameplayGate.SetFate(true);
+                Movement.GameplayGate.SetPlatformPaused(false);
+                Assert.AreEqual(0, Time.timeScale);
+                Movement.GameplayGate.SetFate(false);
+                Assert.AreEqual(.6f, Time.timeScale);
             }
-            finally { Object.DestroyImmediate(root); }
+            finally
+            {
+                Movement.GameplayGate.SetPlatformPaused(false);
+                Movement.GameplayGate.SetManualPause(false);
+                Movement.GameplayGate.SetFate(false);
+                Time.timeScale = previous;
+            }
+        }
+
+        [Test]
+        public void StreakPulseSettlesAndMilestonesHaveMoreImpact()
+        {
+            Assert.Greater(TrailLight.Pulse(5, .05f), TrailLight.Pulse(4, .05f));
+            Assert.Greater(TrailLight.Pulse(4, .05f), 1f);
+            Assert.AreEqual(1f, TrailLight.Pulse(5, .4f), .001f);
+            Assert.AreEqual(1f, TrailLight.Pulse(0, .05f));
         }
 
         [TestCase(0f, "Intact")]

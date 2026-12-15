@@ -1,5 +1,4 @@
 using Burmalda.Core;
-using System.Linq;
 using System.Collections.Generic;
 using Burmalda.Artifacts;
 using Burmalda.Camp;
@@ -66,10 +65,11 @@ namespace Burmalda.DebugVisuals
             SyncEvacuation(_campController.Evacuation);
 
             // Неоткрытые с прошлой сессии: показываем один раз при старте.
-            if (!_startupChecked)
+            if (!_startupChecked && GameplayGate.CanEnter)
             {
                 _startupChecked = true;
                 if (_campController.Camp.UnopenedSarcophagi.Count > 0) Show(0);
+                else CampScreen.Open(_campController, StartRun);
             }
 
             AnimateFx();
@@ -96,6 +96,7 @@ namespace Burmalda.DebugVisuals
         {
             if (!_wasReturned) _returnedMana = 0;
             if (_flow == null || _panel == null) return;
+            GameplayGate.SetCamp(true);
             _returnedCoins = returnedCoins;
             _flow.Begin();
             Refresh();
@@ -126,9 +127,6 @@ namespace Burmalda.DebugVisuals
             var shake = _fxStrength >= 1f ? Mathf.Max(0f, 1f - t / 0.4f) * 14f : 0f;
             _stage.anchoredPosition = new Vector2(0f, 150f) + (shake > 0f ? Random.insideUnitCircle * shake : Vector2.zero);
         }
-
-        private bool HasAssembled() => _campController != null && _campController.Camp != null
-            && Burmalda.Artifacts.CollectibleCatalog.All.Any(i => Progress.IsAssembled(i));
 
         private void StartRun()
         {
@@ -176,7 +174,7 @@ namespace Burmalda.DebugVisuals
                     _body.text = "";
                     _stage.gameObject.SetActive(false);
                     ShowGoal();
-                    _buttonLabel.text = HasAssembled() ? GameText.Choose("Camp", "Лагерь") : GameText.Choose("New expedition", "Новая экспедиция");
+                    _buttonLabel.text = GameText.Choose("Camp", "Лагерь");
                     break;
             }
 
@@ -274,8 +272,7 @@ namespace Burmalda.DebugVisuals
             {
                 _flow.Reset();
                 _panel.SetActive(false);
-                if (HasAssembled()) CampScreen.Open(_campController, StartRun); // собранные Идол/Тотем: выбрать и прокачать
-                else StartRun();
+                CampScreen.Open(_campController, StartRun);
                 return;
             }
 

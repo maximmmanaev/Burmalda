@@ -24,6 +24,18 @@ namespace Burmalda.PlayModeTests
             Assert.IsNotNull(bootstrap.Currency.RunManaCrystals);
             Assert.IsNotNull(bootstrap.Sanctuary.DepthTier);
             Assert.IsNotNull(bootstrap.Camp.Evacuation);
+            for (int i = 0; i < 120 && GameObject.Find("CampPanel/Sanctuary/Enter") == null; i++)
+                yield return null;
+            var gate = GameObject.Find("CampPanel/Sanctuary/Enter");
+            Assert.IsNotNull(gate, "Camp entrance after save restoration");
+            Assert.IsTrue(GameplayGate.IsBlocked);
+            var initial = input.Grid;
+            input.Restart();
+            Assert.AreSame(initial, input.Grid);
+            gate.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Assert.IsFalse(GameplayGate.IsBlocked);
+            Assert.IsFalse(gate.activeInHierarchy);
             var oldGrid = input.Grid;
             var oldTrail = input.Trail;
 
